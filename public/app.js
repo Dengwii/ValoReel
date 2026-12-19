@@ -15,6 +15,12 @@
     },
     heroAvatarMap: new Map(), // heroCn -> remoteImgUrl
     selectedVideoIds: new Set(),
+    favFilters: {
+      type: '',            // '' | '六杀时刻' | '五杀时刻' | ...
+      sort: 'favoritedAt', // 'favoritedAt' | 'matchTime' | 'size'
+      query: '',
+    },
+    selectedFavIds: new Set(),
     activeMatchId: null,
     activeVideoId: null,
     isLooping: false,
@@ -181,6 +187,14 @@
     `;
   }
 
+  function svgStarMini(filled = false) {
+    return `
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+    `;
+  }
+
   // ==================== DATA LOADING & UNIFIED SETTINGS / ONBOARDING ====================
   async function loadLibrary(forceRefresh = false) {
     try {
@@ -199,6 +213,7 @@
 
       hideUnifiedSettings();
       updateTopAccountPill();
+      updateFavTabBadge();
       updateStorageUI(data.storageBytes, data.storageInfo);
       buildDropdownMenus();
       renderCurrentView();
@@ -341,6 +356,7 @@
       $('#video-player').pause();
       hideUnifiedSettings();
       updateTopAccountPill();
+      updateFavTabBadge();
       updateStorageUI(data.storageBytes, data.storageInfo);
       buildDropdownMenus();
       renderCurrentView();
@@ -372,6 +388,147 @@
     $('#account-pill-name').textContent = name;
     $('#account-pill-meta').textContent = `${matchCount} 局 · ${gbText}`;
     pill.classList.remove('hidden');
+  }
+
+  function updateFavTabBadge() {
+    const badge = $('#fav-tab-count');
+    if (!badge || !state.library) return;
+    let count = 0;
+    for (const m of (state.library.matches || [])) {
+      for (const v of (m.videos || [])) {
+        if (v.isFavorited) count++;
+      }
+    }
+    state.library.totalFavorites = count;
+    badge.textContent = String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+
+  function findVideoRecord(videoId) {
+    if (!state.library || !videoId) return null;
+    for (const m of (state.library.matches || [])) {
+      const v = m.videos.find((x) => x.videoId === videoId);
+      if (v) return { match: m, video: v };
+    }
+    return null;
+  }
+
+  function syncCardFavDomInPlace(videoId, isFavorited) {
+    const card = $(`#moments-content .clip-card[data-video-id="${CSS.escape(videoId)}"]`);
+    if (!card) return;
+    const favBtn = card.querySelector('.btn-card-fav');
+    if (favBtn) {
+      favBtn.classList.toggle('active', isFavorited);
+      favBtn.title = isFavorited ? '取消收藏' : '收藏该视频';
+      favBtn.innerHTML = svgStarMini(isFavorited);
+    }
+    const thumb = card.querySelector('.clip-thumb');
+    if (thumb) {
+      const existingBadge = thumb.querySelector('.clip-fav-badge');
+      if (isFavorited && !existingBadge) {
+        thumb.insertAdjacentHTML('beforeend', `<span class="clip-fav-badge" title="已收藏">${svgStarMini(true)}</span>`);
+      } else if (!isFavorited && existingBadge) {
+        existingBadge.remove();
+      }
+    }
+  }
+
+  function syncDetailFavUI(video) {
+    const btn = $('#btn-detail-fav');
+    const lbl = $('#btn-detail-fav-label');
+    if (!btn || !lbl) return;
+    const isFav = Boolean(video && video.isFavorited);
+    btn.classList.toggle('active', isFav);
+    lbl.textContent = isFav ? '已收藏' : '收藏';
+  }
+
+  async function toggleFavoriteVideo(videoId) {
+    if (!videoId) return;
+    try {
+      const res = await api('/api/favorites/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ videoId }),
+      });
+      const rec = findVideoRecord(videoId);
+      if (rec) {
+        rec.video.isFavorited = res.isFavorited;
+        rec.video.favoritedAt = res.favoritedAt;
+        rec.video.favoriteNote = res.favoriteNote;
+      }
+      if (!res.isFavorited) state.selectedFavIds.delete(videoId);
+      updateFavTabBadge();
+      syncCardFavDomInPlace(videoId, res.isFavorited);
+
+      if (state.view === 'detail') {
+        const activeMatch = getActiveMatch();
+        const activeVideo = getActiveVideo();
+        if (activeVideo && activeVideo.videoId === videoId) {
+          syncDetailFavUI(activeVideo);
+        }
+        if (activeMatch && activeVideo) {
+          renderMatchClipStrip(activeMatch, activeVideo);
+        }
+        showHud(res.isFavorited ? '★ 已收藏该视频' : '☆ 已取消收藏');
+      } else {
+        showToast(res.isFavorited ? '★ 已加入收藏' : '已取消收藏', 2000);
+      }
+
+      if (state.section === 'favorites') {
+        renderFavorites();
+      }
+    } catch (err) {
+      showToast(`收藏操作失败: ${err.message}`);
+    }
+  }
+
+  async function batchFavoriteVideos(videoIds, favorited) {
+    if (!videoIds || videoIds.length === 0) return;
+    try {
+      const res = await api('/api/favorites/batch', {
+        method: 'POST',
+        body: JSON.stringify({ videoIds, favorited }),
+      });
+      const now = Date.now();
+      for (const vid of videoIds) {
+        const rec = findVideoRecord(vid);
+        if (rec) {
+          rec.video.isFavorited = favorited;
+          if (favorited && !rec.video.favoritedAt) rec.video.favoritedAt = now;
+          if (!favorited) {
+            rec.video.favoritedAt = 0;
+            rec.video.favoriteNote = '';
+          }
+        }
+        syncCardFavDomInPlace(vid, favorited);
+        if (!favorited) state.selectedFavIds.delete(vid);
+      }
+      updateFavTabBadge();
+      if (state.section === 'favorites') {
+        renderFavorites();
+      }
+      showToast(favorited ? `★ 已批量收藏 ${videoIds.length} 个视频` : `已取消收藏 ${videoIds.length} 个视频`);
+    } catch (err) {
+      showToast(`批量操作失败: ${err.message}`);
+    }
+  }
+
+  async function saveFavoriteNote(videoId, note) {
+    if (!videoId) return;
+    try {
+      const res = await api('/api/favorites/note', {
+        method: 'POST',
+        body: JSON.stringify({ videoId, note }),
+      });
+      const rec = findVideoRecord(videoId);
+      if (rec) {
+        rec.video.isFavorited = true;
+        rec.video.favoriteNote = res.favoriteNote;
+      }
+      updateFavTabBadge();
+      showToast(res.favoriteNote ? '备注已保存' : '备注已清空', 1800);
+    } catch (err) {
+      showToast(`保存备注失败: ${err.message}`);
+    }
   }
 
   function updateStorageUI(bytes, info, filteredBytes = null) {
@@ -602,12 +759,25 @@
     if (state.section === 'snapshots') {
       $('#filter-bar').classList.add('hidden');
       $('#moments-stage').classList.add('hidden');
+      $('#favorites-view').classList.add('hidden');
       $('#snapshots-content').classList.remove('hidden');
+      $('#batch-bar').classList.add('hidden');
+      $('#fav-batch-bar').classList.add('hidden');
       renderSnapshots();
+    } else if (state.section === 'favorites') {
+      $('#filter-bar').classList.add('hidden');
+      $('#moments-stage').classList.add('hidden');
+      $('#snapshots-content').classList.add('hidden');
+      $('#favorites-view').classList.remove('hidden');
+      $('#batch-bar').classList.add('hidden');
+      renderFavorites();
     } else {
       $('#filter-bar').classList.remove('hidden');
       $('#snapshots-content').classList.add('hidden');
+      $('#favorites-view').classList.add('hidden');
+      $('#fav-batch-bar').classList.add('hidden');
       $('#moments-stage').classList.remove('hidden');
+      updateBatchBar();
 
       if (state.galleryDirty) {
         renderMoments(true);
@@ -656,6 +826,7 @@
         <div class="clip-thumb">
           ${posterSrc ? `<img loading="lazy" src="${posterSrc}" alt="${escHtml(video.name)}" />` : `<div class="clip-thumb-fallback">无封面预览</div>`}
           <span class="clip-type-pill ${badge.cls}">${escHtml(badge.label)}</span>
+          ${video.isFavorited ? `<span class="clip-fav-badge" title="已收藏">${svgStarMini(true)}</span>` : ''}
           <span class="clip-dur-chip">${escHtml(durText)} · ${escHtml(sizeText)}</span>
           <div class="clip-play-overlay">
             <div class="clip-play-btn">
@@ -669,6 +840,9 @@
             <span class="clip-footer-title" title="${escHtml(video.name)}">${escHtml(footerSub)}</span>
           </div>
           <div class="clip-footer-actions">
+            <button class="mini-action-btn fav btn-card-fav ${video.isFavorited ? 'active' : ''}" type="button" data-video-id="${escHtml(video.videoId)}" title="${video.isFavorited ? '取消收藏' : '收藏该视频'}">
+              ${svgStarMini(Boolean(video.isFavorited))}
+            </button>
             <button class="mini-action-btn btn-card-trim" type="button" data-match-id="${escHtml(match.matchId)}" data-video-id="${escHtml(video.videoId)}" title="直接进入剪辑">
               ${svgScissorsMini()}
             </button>
@@ -748,8 +922,8 @@
             </div>
           </div>
 
-          ${scoreHtml}
           ${kdaHtml}
+          ${scoreHtml}
           <div class="tl-size-meta">共 ${m.videos.length} 段 · ${formatSizeMB(matchTotalBytes)}</div>
 
           <div class="tl-match-actions">
@@ -983,12 +1157,204 @@
   function updateBatchBar() {
     const count = state.selectedVideoIds.size;
     const bar = $('#batch-bar');
-    if (count > 0) {
+    if (state.section === 'moments' && count > 0) {
       $('#batch-count').textContent = `已选 ${count} 个视频`;
       bar.classList.remove('hidden');
     } else {
       bar.classList.add('hidden');
     }
+  }
+
+  // ==================== FAVORITES MANAGEMENT VIEW ====================
+  function getFilteredFavorites() {
+    const lib = state.library;
+    if (!lib) return { items: [], totalFavCount: 0, filteredBytes: 0 };
+
+    const { type, sort, query } = state.favFilters;
+    const q = (query || '').trim().toLowerCase();
+    const all = [];
+
+    for (const m of (lib.matches || [])) {
+      for (const v of (m.videos || [])) {
+        if (v.isFavorited) all.push({ match: m, video: v });
+      }
+    }
+
+    const filtered = all.filter(({ match: m, video: v }) => {
+      if (type && !videoMatchesSingleType(v, type)) return false;
+      if (q) {
+        const hay = [
+          m.map && m.map.cn,
+          m.agent && m.agent.cn,
+          m.mode && m.mode.cn,
+          m.dateDay,
+          v.name,
+          v.type,
+          v.favoriteNote,
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sort === 'matchTime') {
+      filtered.sort((a, b) => (b.match.timeMs || 0) - (a.match.timeMs || 0));
+    } else if (sort === 'size') {
+      filtered.sort((a, b) => (b.video.size || 0) - (a.video.size || 0));
+    } else {
+      filtered.sort((a, b) => (b.video.favoritedAt || 0) - (a.video.favoritedAt || 0));
+    }
+
+    let filteredBytes = 0;
+    for (const it of filtered) filteredBytes += (it.video.size || 0);
+
+    return { items: filtered, totalFavCount: all.length, filteredBytes };
+  }
+
+  function updateFavBatchBar() {
+    const count = state.selectedFavIds.size;
+    const bar = $('#fav-batch-bar');
+    if (state.section === 'favorites' && count > 0) {
+      $('#fav-batch-count').textContent = `已选 ${count} 个收藏`;
+      bar.classList.remove('hidden');
+    } else {
+      bar.classList.add('hidden');
+    }
+  }
+
+  function formatFavDateShort(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function renderFavorites() {
+    const container = $('#favorites-content');
+    const { items, totalFavCount, filteredBytes } = getFilteredFavorites();
+
+    // Sync filter pills & sort dropdown label
+    $$('#fav-type-pill-group .type-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.favType === state.favFilters.type);
+    });
+    const sortLabels = { favoritedAt: '按收藏时间', matchTime: '按对局时间', size: '按文件大小' };
+    $('#dd-fav-sort .dropdown-label').textContent = sortLabels[state.favFilters.sort] || '按收藏时间';
+    $$('#dd-fav-sort-menu .dd-item').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.val === state.favFilters.sort);
+    });
+
+    const summaryEl = $('#fav-summary-label');
+    if (items.length !== totalFavCount) {
+      summaryEl.textContent = `筛选 ${items.length} / 共 ${totalFavCount} 个收藏 · ${formatSizeMB(filteredBytes)}`;
+    } else {
+      summaryEl.textContent = `共 ${totalFavCount} 个收藏 · ${formatSizeMB(filteredBytes)}`;
+    }
+
+    const selectAllBtn = $('#btn-fav-select-all');
+    const allSelected = items.length > 0 && items.every((it) => state.selectedFavIds.has(it.video.videoId));
+    selectAllBtn.textContent = allSelected ? '取消全选' : '全选当前';
+    selectAllBtn.disabled = items.length === 0;
+
+    updateFavBatchBar();
+
+    if (totalFavCount === 0) {
+      container.innerHTML = `
+        <div class="fav-empty-state">
+          <div class="fav-empty-icon">${svgStarMini(true)}</div>
+          <div class="fav-empty-title">还没有收藏任何视频</div>
+          <div class="fav-empty-desc">在「时刻」时间轴的视频卡片右下角，或进入播放/剪辑界面点击顶栏星标 ☆（快捷键 B），即可随时收藏单个精彩视频并在此统一管理与备注。</div>
+        </div>
+      `;
+      return;
+    }
+
+    if (items.length === 0) {
+      container.innerHTML = `<div class="empty-state">当前筛选或搜索条件下没有匹配的收藏视频。</div>`;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="favorites-grid">
+        ${items
+          .map(({ match: m, video: v }) => {
+            const posterSrc = v.poster ? mediaUrl(v.poster) : '';
+            const badge = getClipBadgeMeta(v);
+            const durText = formatDuration(v.durationMs, true);
+            const sizeText = formatSizeMB(v.size);
+            const killStrip = renderMiniKillStripHtml(v);
+            const isChecked = state.selectedFavIds.has(v.videoId);
+            const hasHero = m.agent && m.agent.cn && m.agent.cn !== '未知英雄';
+            const heroImg = hasHero && m.agent.img ? assetUrl(m.agent.img) : '';
+            const mapName = (m.map && m.map.cn) || '历史战局';
+            const hasStats = Boolean(m.stats);
+            const isWin = hasStats ? m.stats.hasWon : true;
+            const scoreBadge = hasStats
+              ? `<span class="score-pill ${isWin ? 'win' : 'loss'}" style="height:19px;font-size:11px;padding:0 6px;">${isWin ? '胜' : '败'} ${m.stats.roundsWon}:${m.stats.roundsLost}</span>`
+              : '';
+            const kdaStr = hasStats ? `${m.stats.kills}/${m.stats.deaths}/${m.stats.assists}` : (hasHero ? m.agent.cn : '');
+            const favTimeStr = v.favoritedAt ? `收藏于 ${formatFavDateShort(v.favoritedAt)}` : (m.timeShort || '');
+
+            return `
+              <article class="fav-card ${isChecked ? 'selected' : ''}" data-match-id="${escHtml(m.matchId)}" data-video-id="${escHtml(v.videoId)}">
+                <div class="fav-card-top">
+                  <div class="fav-card-match" data-open-fav-match="${escHtml(m.matchId)}" data-open-fav-video="${escHtml(v.videoId)}" title="点击播放该视频">
+                    ${heroImg ? `<img class="fav-card-avatar" loading="lazy" src="${heroImg}" alt="" />` : ''}
+                    <div class="fav-card-match-meta">
+                      <span class="fav-card-map">${escHtml(mapName)}</span>
+                      ${scoreBadge}
+                      ${kdaStr ? `<span class="fav-card-sub">${escHtml(kdaStr)}</span>` : ''}
+                      <span class="fav-card-sub">${escHtml(m.dateDay || '')}</span>
+                    </div>
+                  </div>
+                  <input type="checkbox" class="fav-card-check" data-video-id="${escHtml(v.videoId)}" ${isChecked ? 'checked' : ''} title="选中用于批量管理" />
+                </div>
+
+                <div class="clip-thumb" data-open-fav-match="${escHtml(m.matchId)}" data-open-fav-video="${escHtml(v.videoId)}">
+                  ${posterSrc ? `<img loading="lazy" src="${posterSrc}" alt="${escHtml(v.name)}" />` : `<div class="clip-thumb-fallback">无封面预览</div>`}
+                  <span class="clip-type-pill ${badge.cls}">${escHtml(badge.label)}</span>
+                  <span class="clip-dur-chip">${escHtml(durText)} · ${escHtml(sizeText)}</span>
+                  <div class="clip-play-overlay">
+                    <div class="clip-play-btn">
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+                    </div>
+                  </div>
+                </div>
+                ${killStrip}
+
+                <div class="fav-note-row">
+                  <input
+                    class="fav-note-input"
+                    type="text"
+                    maxlength="120"
+                    data-note-vid="${escHtml(v.videoId)}"
+                    value="${escHtml(v.favoriteNote || '')}"
+                    placeholder="添加收藏备注（回车自动保存）..."
+                  />
+                </div>
+
+                <div class="fav-card-footer">
+                  <span class="fav-card-time">${escHtml(favTimeStr)}</span>
+                  <div class="fav-card-actions">
+                    <button class="mini-action-btn fav active btn-fav-unfav" type="button" data-video-id="${escHtml(v.videoId)}" title="取消收藏">
+                      ${svgStarMini(true)}
+                    </button>
+                    <button class="mini-action-btn btn-fav-trim" type="button" data-match-id="${escHtml(m.matchId)}" data-video-id="${escHtml(v.videoId)}" title="剪辑该视频">
+                      ${svgScissorsMini()}
+                    </button>
+                    <button class="mini-action-btn btn-fav-locate" type="button" data-video-id="${escHtml(v.videoId)}" title="在资源管理器中定位">
+                      ${svgFolderMini()}
+                    </button>
+                    <button class="mini-action-btn danger btn-fav-delete" type="button" data-video-id="${escHtml(v.videoId)}" title="移入回收站">
+                      ${svgTrashMini()}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
   }
 
   // ==================== VIEW 2: FULL-CANVAS WHOLE-MATCH THEATER ====================
@@ -1096,6 +1462,7 @@
           <button class="match-clip-pill ${isActive ? 'active' : ''}" type="button" data-video-id="${escHtml(v.videoId)}" title="${escHtml(v.name)} (${durStr})">
             <span class="clip-pill-dot ${badge.cls}"></span>
             <span>${escHtml(badge.shortLabel)}</span>
+            ${v.isFavorited ? '<span class="clip-pill-star" title="已收藏">★</span>' : ''}
             <span class="clip-pill-dur">${durStr}</span>
           </button>
         `;
@@ -1145,6 +1512,7 @@
     const badgeEl = $('#player-clip-badge');
     badgeEl.textContent = badge.label;
     badgeEl.className = `clip-type-pill ${badge.cls}`;
+    syncDetailFavUI(video);
 
     // File size is now displayed in the TOP header next to the year/date!
     $('#player-file-size').textContent = formatSizeMB(video.size);
@@ -1498,7 +1866,10 @@
         method: 'POST',
         body: JSON.stringify({ videoIds }),
       });
-      for (const id of videoIds) state.selectedVideoIds.delete(id);
+      for (const id of videoIds) {
+        state.selectedVideoIds.delete(id);
+        state.selectedFavIds.delete(id);
+      }
       state.library = {
         ...state.library,
         ...res.library,
@@ -1508,6 +1879,7 @@
       state.galleryDirty = true;
       updateStorageUI(res.storageBytes, res.storageInfo);
       updateTopAccountPill();
+      updateFavTabBadge();
       buildDropdownMenus();
 
       if (state.view === 'detail' && videoIds.includes(state.activeVideoId)) {
@@ -1522,6 +1894,8 @@
           $('#video-player').pause();
           renderCurrentView();
         }
+      } else if (state.section === 'favorites') {
+        renderFavorites();
       } else {
         renderMoments(true);
       }
@@ -1610,14 +1984,13 @@
       }
     });
 
-    // Save merged Scan & FFmpeg preferences
-    $('#btn-save-settings').addEventListener('click', async () => {
-      const includeHistorical = $('#chk-include-historical').checked;
-      const ffmpegPath = $('#input-ffmpeg-path').value.trim();
+    // Auto-save historical toggle immediately on click (no extra Save button needed!)
+    $('#chk-include-historical').addEventListener('change', async (e) => {
+      const includeHistorical = e.target.checked;
       try {
         const data = await api('/api/settings', {
           method: 'POST',
-          body: JSON.stringify({ includeHistorical, ffmpegPath }),
+          body: JSON.stringify({ includeHistorical }),
         });
         state.library = data;
         state.galleryDirty = true;
@@ -1626,8 +1999,30 @@
         updateTopAccountPill();
         buildDropdownMenus();
         renderCurrentView();
-        hideUnifiedSettings();
-        showToast(`设置已保存，当前共加载 ${data.totalVideos} 个视频`);
+        showToast(
+          includeHistorical
+            ? `已开启显示无战绩历史录像（共 ${data.totalMatches} 局 · ${data.totalVideos} 个视频）`
+            : `已切换为仅显示完整战绩对局（共 ${data.totalMatches} 局 · ${data.totalVideos} 个视频）`,
+        );
+      } catch (err) {
+        e.target.checked = !includeHistorical;
+        showToast(`切换失败: ${err.message}`);
+      }
+    });
+
+    // Save FFmpeg path explicitly
+    $('#btn-save-settings').addEventListener('click', async () => {
+      const ffmpegPath = $('#input-ffmpeg-path').value.trim();
+      try {
+        const data = await api('/api/settings', {
+          method: 'POST',
+          body: JSON.stringify({ ffmpegPath }),
+        });
+        state.library = data;
+        $('#onboarding-env-status').textContent = data.ffmpegPath
+          ? '✓ 已检测到 FFmpeg，剪辑导出功能就绪'
+          : '提示：未检测到本机 FFmpeg，播放与筛选不受影响，剪辑导出可在上方指定路径';
+        showToast(data.ffmpegPath ? 'FFmpeg 路径已保存并就绪' : '已重置为自动检测 FFmpeg');
       } catch (err) {
         showToast(err.message);
       }
@@ -1793,6 +2188,13 @@
 
     // Moments timeline delegated events
     $('#moments-content').addEventListener('click', (e) => {
+      const favBtn = e.target.closest('.btn-card-fav');
+      if (favBtn) {
+        e.stopPropagation();
+        toggleFavoriteVideo(favBtn.dataset.videoId);
+        return;
+      }
+
       const trimBtn = e.target.closest('.btn-card-trim');
       if (trimBtn) {
         e.stopPropagation();
@@ -1869,7 +2271,10 @@
       }
     });
 
-    // Batch actions
+    // Batch actions (Moments)
+    $('#btn-batch-fav').addEventListener('click', () => {
+      batchFavoriteVideos([...state.selectedVideoIds], true);
+    });
     $('#btn-batch-delete').addEventListener('click', () => {
       deleteVideos([...state.selectedVideoIds]);
     });
@@ -1878,6 +2283,116 @@
       $$('.clip-card.selected').forEach((c) => c.classList.remove('selected'));
       $$('.match-checkbox:checked').forEach((c) => { c.checked = false; });
       updateBatchBar();
+    });
+
+    // ==================== FAVORITES MANAGEMENT EVENTS ====================
+    $('#fav-type-pill-group').addEventListener('click', (e) => {
+      const pill = e.target.closest('.type-pill');
+      if (!pill) return;
+      state.favFilters.type = pill.dataset.favType;
+      renderFavorites();
+    });
+
+    $('#fav-search-input').addEventListener('input', (e) => {
+      state.favFilters.query = e.target.value;
+      renderFavorites();
+    });
+
+    $('#dd-fav-sort-menu').addEventListener('click', (e) => {
+      const item = e.target.closest('.dd-item');
+      if (!item) return;
+      state.favFilters.sort = item.dataset.val;
+      closeAllDropdowns();
+      renderFavorites();
+    });
+
+    $('#btn-fav-select-all').addEventListener('click', () => {
+      const { items } = getFilteredFavorites();
+      const allSelected = items.length > 0 && items.every((it) => state.selectedFavIds.has(it.video.videoId));
+      if (allSelected) {
+        for (const it of items) state.selectedFavIds.delete(it.video.videoId);
+      } else {
+        for (const it of items) state.selectedFavIds.add(it.video.videoId);
+      }
+      renderFavorites();
+    });
+
+    $('#favorites-content').addEventListener('click', (e) => {
+      if (e.target.classList.contains('fav-card-check')) {
+        e.stopPropagation();
+        const vid = e.target.dataset.videoId;
+        if (e.target.checked) state.selectedFavIds.add(vid);
+        else state.selectedFavIds.delete(vid);
+        const card = e.target.closest('.fav-card');
+        if (card) card.classList.toggle('selected', e.target.checked);
+        updateFavBatchBar();
+        return;
+      }
+
+      const unfavBtn = e.target.closest('.btn-fav-unfav');
+      if (unfavBtn) {
+        e.stopPropagation();
+        toggleFavoriteVideo(unfavBtn.dataset.videoId);
+        return;
+      }
+
+      const trimBtn = e.target.closest('.btn-fav-trim');
+      if (trimBtn) {
+        e.stopPropagation();
+        openMatchTheater(trimBtn.dataset.matchId, trimBtn.dataset.videoId, true);
+        return;
+      }
+
+      const locateBtn = e.target.closest('.btn-fav-locate');
+      if (locateBtn) {
+        e.stopPropagation();
+        api('/api/open-file', {
+          method: 'POST',
+          body: JSON.stringify({ videoId: locateBtn.dataset.videoId }),
+        }).catch((err) => showToast(err.message));
+        return;
+      }
+
+      const delBtn = e.target.closest('.btn-fav-delete');
+      if (delBtn) {
+        e.stopPropagation();
+        deleteVideos([delBtn.dataset.videoId]);
+        return;
+      }
+
+      const openTarget = e.target.closest('[data-open-fav-match]');
+      if (openTarget) {
+        openMatchTheater(openTarget.dataset.openFavMatch, openTarget.dataset.openFavVideo, false);
+      }
+    });
+
+    // Inline favorite note editing (save on Enter or blur if changed)
+    $('#favorites-content').addEventListener('keydown', (e) => {
+      if (e.target.classList.contains('fav-note-input') && e.key === 'Enter') {
+        e.preventDefault();
+        e.target.blur();
+      }
+    });
+    $('#favorites-content').addEventListener('focusout', (e) => {
+      if (!e.target.classList.contains('fav-note-input')) return;
+      const vid = e.target.dataset.noteVid;
+      const rec = findVideoRecord(vid);
+      const nextNote = e.target.value.trim();
+      if (rec && (rec.video.favoriteNote || '') !== nextNote) {
+        saveFavoriteNote(vid, nextNote);
+      }
+    });
+
+    // Favorites batch bar actions
+    $('#btn-fav-batch-unfav').addEventListener('click', () => {
+      batchFavoriteVideos([...state.selectedFavIds], false);
+    });
+    $('#btn-fav-batch-delete').addEventListener('click', () => {
+      deleteVideos([...state.selectedFavIds]);
+    });
+    $('#btn-fav-batch-clear').addEventListener('click', () => {
+      state.selectedFavIds.clear();
+      renderFavorites();
     });
 
     // Snapshots lightbox
@@ -1915,6 +2430,10 @@
     $('#chk-autoplay-match').addEventListener('change', (e) => {
       state.autoplayMatch = e.target.checked;
       showHud(state.autoplayMatch ? '已开启本局自动连播' : '已关闭本局自动连播');
+    });
+
+    $('#btn-detail-fav').addEventListener('click', () => {
+      if (state.activeVideoId) toggleFavoriteVideo(state.activeVideoId);
     });
 
     $('#btn-detail-open-local').addEventListener('click', () => {
@@ -2374,6 +2893,8 @@
         player.volume = Math.max(0, player.volume - 0.1);
         volSlider.value = player.volume;
         showHud(`🔊 ${Math.round(player.volume * 100)}%`);
+      } else if (e.key.toLowerCase() === 'b') {
+        if (state.activeVideoId) toggleFavoriteVideo(state.activeVideoId);
       } else if (e.key.toLowerCase() === 'm') {
         $('#btn-mute').click();
       } else if (e.key.toLowerCase() === 'f') {

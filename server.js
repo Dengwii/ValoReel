@@ -104,6 +104,7 @@ function loadConfig() {
     extraSearchRoots: [],
     deletedVideoIds: [],
     customClips: [],
+    favorites: {},
   };
   try {
     if (fs.existsSync(CONFIG_PATH)) {
@@ -223,9 +224,33 @@ function calcStorageBreakdown(dirPath, lib = null) {
   return res;
 }
 
+function applyFavoritesToLibrary(lib) {
+  if (!lib) return lib;
+  const favMap = (config.favorites && typeof config.favorites === 'object') ? config.favorites : {};
+  let totalFavorites = 0;
+  for (const m of (lib.matches || [])) {
+    for (const v of (m.videos || [])) {
+      const entry = favMap[v.videoId];
+      if (entry) {
+        v.isFavorited = true;
+        v.favoritedAt = Number(entry.favoritedAt) || 0;
+        v.favoriteNote = typeof entry.note === 'string' ? entry.note : '';
+        totalFavorites++;
+      } else {
+        v.isFavorited = false;
+        v.favoritedAt = 0;
+        v.favoriteNote = '';
+      }
+    }
+  }
+  lib.totalFavorites = totalFavorites;
+  return lib;
+}
+
 function getLibrary(forceReload = false) {
   if (!cachedLibrary || forceReload) {
     cachedLibrary = loadLibrary(config);
+    applyFavoritesToLibrary(cachedLibrary);
     knownLibraryPaths = rebuildKnownPaths(cachedLibrary);
     if (forceReload) {
       cachedStorageInfo = null;
@@ -821,6 +846,87 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    if (pathname === '/api/favorites/toggle' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const videoId = String(body.videoId || '').trim();
+      if (!videoId) return sendJson(res, 400, { error: '缺少 videoId' });
+      config.favorites = (config.favorites && typeof config.favorites === 'object') ? config.favorites : {};
+      const existing = config.favorites[videoId];
+      const nextState = typeof body.favorited === 'boolean' ? body.favorited : !existing;
+      if (nextState) {
+        config.favorites[videoId] = {
+          favoritedAt: existing ? existing.favoritedAt : Date.now(),
+          note: typeof body.note === 'string' ? body.note.trim().slice(0, 120) : ((existing && existing.note) || ''),
+        };
+      } else {
+        delete config.favorites[videoId];
+      }
+      saveConfig(config);
+      const lib = getLibrary(false);
+      applyFavoritesToLibrary(lib);
+      const cur = config.favorites[videoId];
+      return sendJson(res, 200, {
+        ok: true,
+        videoId,
+        isFavorited: Boolean(cur),
+        favoritedAt: cur ? cur.favoritedAt : 0,
+        favoriteNote: cur ? cur.note : '',
+        totalFavorites: lib.totalFavorites || 0,
+      });
+    }
+
+    if (pathname === '/api/favorites/batch' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const ids = Array.isArray(body.videoIds) ? body.videoIds.filter(Boolean) : [];
+      if (ids.length === 0) return sendJson(res, 400, { error: '缺少 videoIds' });
+      const favorited = body.favorited !== false;
+      config.favorites = (config.favorites && typeof config.favorites === 'object') ? config.favorites : {};
+      const now = Date.now();
+      let changed = 0;
+      for (const vid of ids) {
+        if (favorited) {
+          if (!config.favorites[vid]) {
+            config.favorites[vid] = { favoritedAt: now, note: '' };
+            changed++;
+          }
+        } else if (config.favorites[vid]) {
+          delete config.favorites[vid];
+          changed++;
+        }
+      }
+      saveConfig(config);
+      const lib = getLibrary(false);
+      applyFavoritesToLibrary(lib);
+      return sendJson(res, 200, {
+        ok: true,
+        favorited,
+        changed,
+        totalFavorites: lib.totalFavorites || 0,
+      });
+    }
+
+    if (pathname === '/api/favorites/note' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const videoId = String(body.videoId || '').trim();
+      if (!videoId) return sendJson(res, 400, { error: '缺少 videoId' });
+      const note = String(body.note || '').trim().slice(0, 120);
+      config.favorites = (config.favorites && typeof config.favorites === 'object') ? config.favorites : {};
+      const existing = config.favorites[videoId];
+      config.favorites[videoId] = {
+        favoritedAt: existing ? existing.favoritedAt : Date.now(),
+        note,
+      };
+      saveConfig(config);
+      const lib = getLibrary(false);
+      applyFavoritesToLibrary(lib);
+      return sendJson(res, 200, {
+        ok: true,
+        videoId,
+        favoriteNote: note,
+        totalFavorites: lib.totalFavorites || 0,
+      });
+    }
+
     if (pathname === '/api/delete-video' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const ids = Array.isArray(body.videoIds) ? body.videoIds : (body.videoId ? [body.videoId] : []);
@@ -857,6 +963,9 @@ const server = http.createServer(async (req, res) => {
           config.deletedVideoIds.push(vid);
         }
         config.customClips = (config.customClips || []).filter((c) => c.videoId !== vid);
+        if (config.favorites && config.favorites[vid]) {
+          delete config.favorites[vid];
+        }
         deleted.push(vid);
       }
 

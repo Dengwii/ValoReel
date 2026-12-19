@@ -25,6 +25,10 @@
 
           <nav class="primary-tabs" aria-label="主导航">
             <button class="primary-tab active" data-section="moments" type="button">时刻</button>
+            <button class="primary-tab" data-section="favorites" type="button">
+              <span>收藏</span>
+              <span id="fav-tab-count" class="tab-count-badge hidden">0</span>
+            </button>
             <button class="primary-tab" data-section="snapshots" type="button">截图</button>
           </nav>
         </div>
@@ -128,14 +132,72 @@
         </section>
       </div>
 
+      <!-- Favorites Full Management View (收藏 Tab) -->
+      <section id="favorites-view" class="favorites-view hidden">
+        <div class="fav-toolbar">
+          <div class="fav-toolbar-row">
+            <div class="type-pill-group" id="fav-type-pill-group">
+              <button class="type-pill pill-all active" data-fav-type="" type="button">全部</button>
+              <button class="type-pill pill-ace" data-fav-type="六杀时刻" type="button">六杀</button>
+              <button class="type-pill pill-ace" data-fav-type="五杀时刻" type="button">五杀</button>
+              <button class="type-pill pill-4k" data-fav-type="四杀时刻" type="button">四杀</button>
+              <button class="type-pill pill-3k" data-fav-type="三杀时刻" type="button">三杀</button>
+              <button class="type-pill pill-clutch" data-fav-type="精准预判" type="button">精准预判</button>
+              <button class="type-pill pill-normal" data-fav-type="击杀集锦" type="button">普通集锦</button>
+              <button class="type-pill pill-edit" data-fav-type="进阶剪辑" type="button">进阶剪辑</button>
+            </div>
+
+            <span class="filter-divider"></span>
+
+            <div class="fav-controls-group">
+              <div class="fav-search-wrap">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input id="fav-search-input" type="text" placeholder="搜索地图 / 英雄 / 备注..." />
+              </div>
+
+              <div class="dropdown" id="dd-fav-sort">
+                <button class="dropdown-trigger" type="button">
+                  <span class="dropdown-label">按收藏时间</span>
+                  <span class="dropdown-arrow"></span>
+                </button>
+                <div class="dropdown-menu" id="dd-fav-sort-menu">
+                  <button class="dd-item selected" data-val="favoritedAt" type="button">按收藏时间</button>
+                  <button class="dd-item" data-val="matchTime" type="button">按对局时间</button>
+                  <button class="dd-item" data-val="size" type="button">按文件大小</button>
+                </div>
+              </div>
+
+              <button id="btn-fav-select-all" class="tool-pill-btn" type="button">全选当前</button>
+            </div>
+
+            <div class="filter-summary-right">
+              <span id="fav-summary-label" class="summary-count">共 0 个收藏</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="favorites-content" class="gallery-scroll favorites-scroll"></div>
+      </section>
+
       <!-- Snapshots Gallery Container -->
       <section id="snapshots-content" class="gallery-scroll snapshots-scroll hidden"></section>
 
-      <!-- Floating Batch Selection Bar -->
+      <!-- Floating Batch Selection Bar (Moments) -->
       <div id="batch-bar" class="batch-floating hidden">
         <span id="batch-count" class="batch-count">已选 0 个视频</span>
+        <button id="btn-batch-fav" class="batch-btn fav" type="button">★ 批量收藏</button>
         <button id="btn-batch-delete" class="batch-btn danger" type="button">移入回收站</button>
         <button id="btn-batch-clear" class="batch-btn" type="button">取消选择</button>
+      </div>
+
+      <!-- Floating Batch Selection Bar (Favorites Management) -->
+      <div id="fav-batch-bar" class="batch-floating hidden">
+        <span id="fav-batch-count" class="batch-count">已选 0 个收藏</span>
+        <button id="btn-fav-batch-unfav" class="batch-btn fav" type="button">取消收藏</button>
+        <button id="btn-fav-batch-delete" class="batch-btn danger" type="button">移入回收站</button>
+        <button id="btn-fav-batch-clear" class="batch-btn" type="button">取消选择</button>
       </div>
     </div>
 
@@ -182,8 +244,14 @@
           </label>
         </div>
 
-        <!-- Right: Quick Actions & Export CTA (No Delete-Whole-Match here!) -->
+        <!-- Right: Quick Actions (Favorite + Open Folder + Delete Clip) -->
         <div class="theater-top-right">
+          <button id="btn-detail-fav" class="ghost-btn fav-btn" type="button" title="收藏 / 取消收藏当前视频 (B)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+            <span id="btn-detail-fav-label">收藏</span>
+          </button>
           <button id="btn-detail-open-local" class="ghost-btn" type="button" title="在资源管理器中定位当前视频">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
@@ -387,6 +455,7 @@
           <li><code>←</code> / <code>→</code>：快退 / 快进 5 秒</li>
           <li><code>[</code> / <code>]</code>：跳转到上一个 / 下一个击杀红点（自动提前 1.2 秒）</li>
           <li><code>PageUp</code> / <code>PageDown</code>（或 <code>Alt + ←/→</code>）：切换本局上一条 / 下一条视频</li>
+          <li><code>B</code>：收藏 / 取消收藏当前视频</li>
           <li><code>S</code>（剪辑模式）：在当前光标处拆分片段；<code>Delete</code>：删除选中段</li>
           <li><code>↑</code> / <code>↓</code>：调节音量；<code>M</code>：静音；<code>F</code>：全屏；<code>Esc</code>：返回时间轴 / 关闭弹窗</li>
         </ul>
@@ -467,14 +536,17 @@
           <div class="form-group">
             <label class="toggle-row">
               <input id="chk-include-historical" type="checkbox" />
-              <span>同时扫描目录中未在最新 100 局数据库里的历史视频（会显示所有旧版本录像）</span>
+              <span class="toggle-label-stack">
+                <span class="toggle-label-main">显示无战绩历史录像</span>
+                <span class="toggle-label-sub">关闭后仅展示含完整战绩数据的对局（切换立即生效）</span>
+              </span>
             </label>
           </div>
           <div class="form-group">
             <label>FFmpeg 路径（用于多段剪辑导出）</label>
             <div class="input-row">
               <input id="input-ffmpeg-path" type="text" placeholder="自动检测无畏契约内置 ffmpeg.exe 或系统 PATH" />
-              <button id="btn-save-settings" class="btn-primary" type="button">保存设置</button>
+              <button id="btn-save-settings" class="btn-primary" type="button">保存路径</button>
             </div>
           </div>
         </div>
