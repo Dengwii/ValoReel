@@ -539,7 +539,8 @@ button {
 }
 
 #dd-account-menu,
-#dd-fav-account-menu {
+#dd-fav-account-menu,
+#dd-snap-account-menu {
   min-width: 224px;
 }
 
@@ -1332,9 +1333,70 @@ button {
   font-weight: 600;
 }
 
-.ghost-btn.fav-btn.active svg {
+.ghost-btn.fav-btn.active svg,
+.icon-tip-btn.fav-btn.active svg {
   fill: #f59e0b;
   stroke: #f59e0b;
+}
+
+/* Compact Icon-Only Button with Crisp Instant Hover Tooltip */
+.icon-tip-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.14s ease;
+}
+
+.icon-tip-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.icon-tip-btn.fav-btn:hover,
+.icon-tip-btn.fav-btn.active {
+  background: var(--accent-amber-bg);
+  color: #d97706;
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.icon-tip-btn.danger:hover {
+  background: var(--accent-rose-bg);
+  color: var(--accent-rose);
+  border-color: rgba(225, 29, 72, 0.3);
+}
+
+.icon-tip-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--text-primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  transform: translateY(-3px);
+  pointer-events: none;
+  z-index: 80;
+  transition: opacity 0.13s ease, transform 0.13s ease;
+}
+
+.icon-tip-btn:hover::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .batch-btn.fav {
@@ -1620,47 +1682,115 @@ button {
   background: #be123c;
 }
 
+/* Segmented Kind Switcher (全部 | 视频 | 截图) */
+.kind-segment {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 99px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  gap: 2px;
+}
+
+.kind-seg-btn {
+  height: 25px;
+  padding: 0 11px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: all 0.14s ease;
+}
+
+.kind-seg-btn:hover {
+  color: var(--text-primary);
+}
+
+.kind-seg-btn.active {
+  background: #ffffff;
+  color: var(--text-primary);
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
 /* ==================== SNAPSHOTS GALLERY ==================== */
 .snapshots-scroll {
-  padding: 24px 32px 60px;
+  padding: 22px 28px 80px;
 }
 
 .snapshot-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
   gap: 18px;
 }
 
 .snapshot-card {
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  padding: 11px;
   border: 1px solid var(--border-hairline);
   background: #ffffff;
-  cursor: pointer;
+  box-shadow: var(--shadow-xs);
   transition: all 0.15s ease;
 }
 
 .snapshot-card:hover {
+  border-color: var(--border-soft);
   box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+}
+
+.snapshot-thumb-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #14171d;
+  cursor: pointer;
 }
 
 .snapshot-thumb {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   object-fit: cover;
   display: block;
-  background: #14171d;
 }
 
-.snapshot-info {
-  padding: 10px 12px;
+.snapshot-thumb-wrap .clip-type-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+}
+
+.snapshot-card-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.snapshot-date {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 /* ==================== VIEW 2: FULL-CANVAS WHOLE-MATCH THEATER & EDITOR ==================== */
@@ -1988,20 +2118,6 @@ button {
   backdrop-filter: blur(8px);
   pointer-events: none;
   z-index: 15;
-}
-
-.stage-slogan {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  background: rgba(15, 23, 42, 0.58);
-  color: rgba(255, 255, 255, 0.9);
-  padding: 4px 11px;
-  border-radius: 99px;
-  font-size: 11.5px;
-  backdrop-filter: blur(6px);
-  pointer-events: none;
-  z-index: 10;
 }
 
 /* Floating Kill Event List Popover */
@@ -3097,7 +3213,7 @@ input[type="password"]:focus {
   max-height: 90vh;
   background: #ffffff;
   border-radius: 16px;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-lg);
@@ -3106,13 +3222,21 @@ input[type="password"]:focus {
 .lightbox-header {
   padding: 12px 18px;
   border-bottom: 1px solid var(--border-hairline);
+  border-radius: 16px 16px 0 0;
+  background: #ffffff;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  position: relative;
+  z-index: 5;
 }
 
 .lightbox-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
@@ -3121,7 +3245,7 @@ input[type="password"]:focus {
 .lightbox-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lightbox-body {
@@ -3130,6 +3254,7 @@ input[type="password"]:focus {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  border-radius: 0 0 16px 16px;
   flex: 1;
 }
 

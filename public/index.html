@@ -145,8 +145,16 @@
       <section id="favorites-view" class="favorites-view hidden">
         <div class="fav-toolbar">
           <div class="fav-toolbar-row">
+            <div class="kind-segment" id="fav-kind-group">
+              <button class="kind-seg-btn active" data-fav-kind="all" type="button">全部</button>
+              <button class="kind-seg-btn" data-fav-kind="video" type="button">视频</button>
+              <button class="kind-seg-btn" data-fav-kind="snapshot" type="button">截图</button>
+            </div>
+
+            <span id="fav-type-divider" class="filter-divider"></span>
+
             <div class="type-pill-group" id="fav-type-pill-group">
-              <button class="type-pill pill-all active" data-fav-type="" type="button">全部</button>
+              <button class="type-pill pill-all active" data-fav-type="" type="button">全部类型</button>
               <button class="type-pill pill-6k" data-fav-type="六杀时刻" type="button">六杀</button>
               <button class="type-pill pill-ace" data-fav-type="五杀时刻" type="button">五杀</button>
               <button class="type-pill pill-4k" data-fav-type="四杀时刻" type="button">四杀</button>
@@ -181,7 +189,7 @@
                 </button>
                 <div class="dropdown-menu" id="dd-fav-sort-menu">
                   <button class="dd-item selected" data-val="favoritedAt" type="button">按收藏时间</button>
-                  <button class="dd-item" data-val="matchTime" type="button">按对局时间</button>
+                  <button class="dd-item" data-val="matchTime" type="button">按时间先后</button>
                   <button class="dd-item" data-val="size" type="button">按文件大小</button>
                 </div>
               </div>
@@ -198,8 +206,44 @@
         <div id="favorites-content" class="gallery-scroll favorites-scroll"></div>
       </section>
 
-      <!-- Snapshots Gallery Container -->
-      <section id="snapshots-content" class="gallery-scroll snapshots-scroll hidden"></section>
+      <!-- Snapshots Management View (截图 Tab) -->
+      <section id="snapshots-view" class="favorites-view hidden">
+        <div class="fav-toolbar">
+          <div class="fav-toolbar-row">
+            <div class="type-pill-group" id="snap-type-pill-group">
+              <button class="type-pill pill-all active" data-snap-type="" type="button">全部截图</button>
+              <button class="type-pill pill-3k" data-snap-type="match" type="button">对局战绩</button>
+              <button class="type-pill pill-6k" data-snap-type="night" type="button">夜市截图</button>
+              <button class="type-pill pill-normal" data-snap-type="hotkey" type="button">手动截图</button>
+            </div>
+
+            <span class="filter-divider"></span>
+
+            <div class="fav-controls-group">
+              <div class="dropdown hidden" id="dd-snap-account">
+                <button class="dropdown-trigger" type="button">
+                  <span class="dropdown-label">全部账号</span>
+                  <span class="dropdown-arrow"></span>
+                </button>
+                <div class="dropdown-menu" id="dd-snap-account-menu"></div>
+              </div>
+
+              <div class="fav-search-wrap">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input id="snap-search-input" type="text" placeholder="搜索地图 / 英雄 / 账号..." />
+              </div>
+            </div>
+
+            <div class="filter-summary-right">
+              <span id="snap-summary-label" class="summary-count">共 0 张截图</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="snapshots-content" class="gallery-scroll snapshots-scroll"></div>
+      </section>
 
       <!-- Floating Batch Selection Bar (Moments) -->
       <div id="batch-bar" class="batch-floating hidden">
@@ -262,28 +306,25 @@
           </label>
         </div>
 
-        <!-- Right: Quick Actions (Favorite + Open Folder + Delete Clip) -->
+        <!-- Right: Compact Icon-Only Actions with Instant Hover Tooltips -->
         <div class="theater-top-right">
-          <button id="btn-detail-fav" class="ghost-btn fav-btn" type="button" title="收藏 / 取消收藏当前视频 (B)">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+          <button id="btn-detail-fav" class="icon-tip-btn fav-btn" type="button" data-tip="收藏视频 (B)" aria-label="收藏视频">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
             </svg>
-            <span id="btn-detail-fav-label">收藏</span>
           </button>
-          <button id="btn-detail-open-local" class="ghost-btn" type="button" title="在资源管理器中定位当前视频">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+          <button id="btn-detail-open-local" class="icon-tip-btn" type="button" data-tip="定位本地文件" aria-label="定位本地文件">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
             </svg>
-            <span>目录</span>
           </button>
-          <button id="btn-detail-delete" class="ghost-btn danger" type="button" title="删除当前片段到回收站">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+          <button id="btn-detail-delete" class="icon-tip-btn danger" type="button" data-tip="删除此段视频" aria-label="删除此段视频">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
               <polyline points="3 6 5 6 21 6"/>
               <path d="M19 6l-1 14H6L5 6"/>
               <path d="M10 11v6M14 11v6"/>
               <path d="M9 6V4h6v2"/>
             </svg>
-            <span>删此段</span>
           </button>
         </div>
       </header>
@@ -293,7 +334,6 @@
         <div id="video-stage" class="video-stage">
           <video id="video-player" preload="metadata" playsinline></video>
           <div id="video-hud" class="video-hud hidden"></div>
-          <div id="detail-slogan" class="stage-slogan hidden"></div>
 
           <!-- Floating Kill Event List Popover -->
           <div id="kill-popover" class="kill-popover hidden">
@@ -494,8 +534,25 @@
       <div class="lightbox-header">
         <div id="lightbox-meta" class="lightbox-meta"></div>
         <div class="lightbox-actions">
-          <button id="btn-lightbox-open" class="btn-secondary" type="button">定位本地文件</button>
-          <button class="modal-close" data-close="modal-lightbox" type="button">×</button>
+          <button id="btn-lightbox-fav" class="icon-tip-btn fav-btn" type="button" data-tip="收藏截图" aria-label="收藏截图">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          </button>
+          <button id="btn-lightbox-open" class="icon-tip-btn" type="button" data-tip="定位本地文件" aria-label="定位本地文件">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+            </svg>
+          </button>
+          <button id="btn-lightbox-delete" class="icon-tip-btn danger" type="button" data-tip="删除截图" aria-label="删除截图">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14H6L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4h6v2"/>
+            </svg>
+          </button>
+          <button class="modal-close" data-close="modal-lightbox" type="button" aria-label="关闭">×</button>
         </div>
       </div>
       <div class="lightbox-body">

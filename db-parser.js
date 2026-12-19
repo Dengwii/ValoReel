@@ -467,7 +467,7 @@ function readAccountNick(openid) {
 /**
  * Load snapshot list from snapshot<openid>.
  */
-function loadSnapshots(videoDir, openid) {
+function loadSnapshots(videoDir, openid, deletedSnapshotIds) {
   const snapshots = [];
   const matchMetaById = new Map();
   if (!openid) return { snapshots, matchMetaById };
@@ -482,6 +482,8 @@ function loadSnapshots(videoDir, openid) {
       const sn = item.snapshot;
       const imgPath = resolveLocalAssetPath(sn.ss_package_src || '', videoDir, item.matches_id);
       const thumbPath = resolveLocalAssetPath(sn.ss_thumb_src || sn.ss_package_src || '', videoDir, item.matches_id);
+      const snapId = sn.ss_id || path.basename(imgPath);
+      if (deletedSnapshotIds && deletedSnapshotIds.has(snapId)) continue;
       const agent = resolveAgent(item.agent && item.agent.agent_name, null);
       const map = resolveMap(item.map, null);
       const mode = resolveMode(item.mode, item.stats && item.stats.mode_name, null);
@@ -863,9 +865,10 @@ function loadLibrary(config) {
   const includeHistorical = Boolean(config.includeHistorical);
   const customClips = Array.isArray(config.customClips) ? config.customClips : [];
   const deletedIds = new Set(Array.isArray(config.deletedVideoIds) ? config.deletedVideoIds : []);
+  const deletedSnapshotIds = new Set(Array.isArray(config.deletedSnapshotIds) ? config.deletedSnapshotIds : []);
 
   const openid = config.openid || extractOpenIdFromDir(videoDir);
-  const { snapshots, matchMetaById } = loadSnapshots(videoDir, openid);
+  const { snapshots, matchMetaById } = loadSnapshots(videoDir, openid, deletedSnapshotIds);
 
   const matches = [];
   const indexedSrcSet = new Set();
@@ -1123,6 +1126,7 @@ function loadMultiAccountLibrary(config) {
       allSnapshots.push({
         ...s,
         id: sid,
+        rawId: s.id,
         account: accountMeta,
       });
     }
