@@ -706,7 +706,7 @@ function scanUnindexedDiskVideos(videoDir, indexedSrcSet, snapshotMatchMeta, del
     const snapMeta = snapshotMatchMeta.get(matchId);
     const agent = snapMeta ? snapMeta.agent : resolveAgent(inferredAgentEn, null);
     const map = snapMeta ? snapMeta.map : { id: '', cn: '历史战局', img: '' };
-    const mode = snapMeta ? snapMeta.mode : resolveMode('bombgamemode', '', null);
+    const mode = snapMeta ? snapMeta.mode : { key: '', cn: '', icon: '' };
 
     // Determine true original match time (never let a newly trimmed clip drag an old match to today!)
     let matchTimeMs = 0;

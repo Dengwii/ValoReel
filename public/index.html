@@ -8,244 +8,323 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- Top Window / Tab Header Bar -->
-    <header class="topbar">
-      <div class="topbar-tabs">
-        <button id="tab-manager" class="top-tab active" data-view="manager">
-          <span class="val-v-icon">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-              <path d="M3 4.5v6.8l8.6 10.2h4.2L3 4.5zm18 0l-6.7 8.1 2.1 2.5L21 9.6V4.5z"/>
-            </svg>
-          </span>
-          <span>视频管理</span>
-        </button>
-        <button id="tab-detail" class="top-tab hidden" data-view="detail">
-          <span class="val-v-icon">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-              <path d="M3 4.5v6.8l8.6 10.2h4.2L3 4.5zm18 0l-6.7 8.1 2.1 2.5L21 9.6V4.5z"/>
-            </svg>
-          </span>
-          <span>视频详情</span>
-          <span id="close-detail-tab" class="tab-close" title="关闭视频详情">×</span>
-        </button>
-      </div>
-      <div class="topbar-right">
-        <button id="account-pill" class="account-pill hidden" type="button" title="点击快速切换账号或视频目录"></button>
-        <button id="btn-top-refresh" class="topbar-win-btn" title="重新扫描视频库">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-            <polyline points="21 3 21 9 15 9"/>
-          </svg>
-        </button>
-      </div>
-    </header>
 
-    <!-- VIEW 1: 视频管理 (Gallery View) -->
-    <main id="view-manager" class="view-container">
-      <!-- Primary Sub-Navigation Row: 时刻 / 截图 + Settings / Folder Icons -->
-      <div class="subnav-primary">
-        <div class="subnav-left">
-          <button class="primary-tab active" data-section="moments">时刻</button>
-          <button class="primary-tab" data-section="snapshots">截图</button>
-        </div>
-        <div class="subnav-right">
-          <button id="btn-settings" class="icon-tool-btn" title="设置（目录 / 账号 / 历史视频）">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
-              <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2"/>
-              <circle cx="12" cy="12" r="3"/>
-            </svg>
-          </button>
-          <button id="btn-open-root" class="icon-tool-btn" title="打开视频根目录">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8">
-              <path d="M6.5 19h11a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.7 8.4 4 4 0 0 0 6.5 19z"/>
-              <polyline points="9 13 12 10 15 13"/>
-              <line x1="12" y1="10" x2="12" y2="16"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Secondary Sub-Navigation Row: 本地 + Batch Actions -->
-      <div id="subnav-secondary" class="subnav-secondary">
-        <div class="subnav-left">
-          <span class="secondary-tab active">本地</span>
-        </div>
-        <div id="batch-bar" class="batch-bar hidden">
-          <span id="batch-count">已选 0 个视频</span>
-          <button id="btn-batch-delete" class="batch-btn danger">删除所选</button>
-          <button id="btn-batch-clear" class="batch-btn">取消选择</button>
-        </div>
-      </div>
-
-      <!-- Filter & Storage Bar (for 时刻) -->
-      <section id="filter-bar" class="filter-bar">
-        <div class="filter-controls">
-          <!-- Dropdown 1: 选择英雄 -->
-          <div class="dropdown" id="dd-hero">
-            <button class="dropdown-trigger" type="button">
-              <span class="dropdown-label">选择英雄</span>
-              <span class="dropdown-arrow"></span>
-            </button>
-            <div class="dropdown-menu scrollable" id="dd-hero-menu"></div>
-          </div>
-
-          <!-- Dropdown 2: 游戏模式 -->
-          <div class="dropdown" id="dd-mode">
-            <button class="dropdown-trigger" type="button">
-              <span class="dropdown-label">游戏模式</span>
-              <span class="dropdown-arrow"></span>
-            </button>
-            <div class="dropdown-menu" id="dd-mode-menu"></div>
-          </div>
-
-          <!-- Dropdown 3: 视频类型 (Cascading 2-level menu!) -->
-          <div class="dropdown" id="dd-type">
-            <button class="dropdown-trigger" type="button">
-              <span class="dropdown-label">视频类型</span>
-              <span class="dropdown-arrow"></span>
-            </button>
-            <div class="dropdown-menu" id="dd-type-menu"></div>
-          </div>
-
-          <!-- Dropdown 4: 排列方式 -->
-          <div class="dropdown" id="dd-sort">
-            <button class="dropdown-trigger" type="button">
-              <span class="dropdown-label">排列方式</span>
-              <span class="dropdown-arrow"></span>
-            </button>
-            <div class="dropdown-menu" id="dd-sort-menu"></div>
-          </div>
-
-          <!-- Quick search / reset pill when filters are active -->
-          <button id="btn-reset-filters" class="reset-filter-btn hidden" title="重置所有筛选">重置筛选</button>
-        </div>
-
-        <!-- Right: Storage Info & Bar -->
-        <div class="storage-box">
-          <div class="storage-text">
-            <span id="total-items-label" class="storage-count">本地共0个项目</span>
-            <span class="storage-size-wrap">
-              <span class="storage-help" id="storage-help" title="当前无畏时刻视频目录占用的总磁盘空间（包含录像、封面与截图）">?</span>
-              <span id="storage-used" class="storage-used">--G</span><span class="storage-limit">/不限</span>
+    <!-- ==================== VIEW 1: M3 极简纯白时间轴胶片流 ==================== -->
+    <div id="view-manager" class="manager-shell">
+      <!-- Top Minimal Header -->
+      <header class="m3-header">
+        <div class="m3-header-left">
+          <div class="brand-lockup">
+            <span class="brand-mark">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M3 4.5v6.8l8.6 10.2h4.2L3 4.5zm18 0l-6.7 8.1 2.1 2.5L21 9.6V4.5z"/>
+              </svg>
             </span>
+            <span class="brand-name">ValoReel</span>
           </div>
-          <div class="storage-track">
-            <div id="storage-fill" class="storage-fill" style="width: 58%;"></div>
+
+          <nav class="primary-tabs" aria-label="主导航">
+            <button class="primary-tab active" data-section="moments" type="button">时刻</button>
+            <button class="primary-tab" data-section="snapshots" type="button">截图</button>
+          </nav>
+        </div>
+
+        <div class="m3-header-right">
+          <button id="account-pill" class="account-pill hidden" type="button" title="打开设置与账号目录管理">
+            <span class="account-dot"></span>
+            <span id="account-pill-name">--</span>
+            <span class="account-sep">·</span>
+            <span id="account-pill-meta">--</span>
+          </button>
+
+          <button id="btn-top-refresh" class="icon-btn" type="button" title="重新扫描本地视频库">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+          <button id="btn-open-root" class="icon-btn" type="button" title="在资源管理器中打开视频根目录">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" type="button" title="设置（账号目录 / 历史视频 / FFmpeg）">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Filter Bar (All Types Outside + Multi-Select & Whole-Match Options + Hero with Avatars + Mode) -->
+      <section id="filter-bar" class="m3-filter-bar">
+        <div class="m3-filter-inner">
+          <div class="type-pill-group" id="type-pill-group">
+            <button class="type-pill pill-all active" data-type="" type="button">全部</button>
+            <button class="type-pill pill-ace" data-type="六杀时刻" type="button">六杀</button>
+            <button class="type-pill pill-ace" data-type="五杀时刻" type="button">五杀</button>
+            <button class="type-pill pill-4k" data-type="四杀时刻" type="button">四杀</button>
+            <button class="type-pill pill-3k" data-type="三杀时刻" type="button">三杀</button>
+            <button class="type-pill pill-clutch" data-type="精准预判" type="button">精准预判</button>
+            <button class="type-pill pill-normal" data-type="击杀集锦" type="button">普通集锦</button>
+            <button class="type-pill pill-edit" data-type="进阶剪辑" type="button">进阶剪辑</button>
+          </div>
+
+          <span class="filter-divider"></span>
+
+          <div class="filter-options-group">
+            <label class="filter-toggle-chip" id="wrap-multi-type" title="开启后可同时勾选多个视频类型（如同时筛选五杀和四杀）">
+              <input id="chk-multi-type" type="checkbox" />
+              <span>多选类型</span>
+            </label>
+            <label class="filter-toggle-chip" id="wrap-whole-match" title="开启后，筛选某类型（如普通集锦）时，会展示命中对局里的全部视频">
+              <input id="chk-whole-match" type="checkbox" />
+              <span>显示整局</span>
+            </label>
+          </div>
+
+          <span class="filter-divider"></span>
+
+          <div class="filter-dropdowns">
+            <!-- Hero Dropdown with Agent Avatars -->
+            <div class="dropdown" id="dd-hero">
+              <button class="dropdown-trigger" type="button">
+                <img id="dd-hero-trigger-avatar" class="dd-trigger-avatar hidden" src="" alt="" />
+                <span class="dropdown-label">全部英雄</span>
+                <span class="dropdown-arrow"></span>
+              </button>
+              <div class="dropdown-menu scrollable" id="dd-hero-menu"></div>
+            </div>
+
+            <!-- Mode Dropdown -->
+            <div class="dropdown" id="dd-mode">
+              <button class="dropdown-trigger" type="button">
+                <span class="dropdown-label">全部模式</span>
+                <span class="dropdown-arrow"></span>
+              </button>
+              <div class="dropdown-menu" id="dd-mode-menu"></div>
+            </div>
+
+            <button id="btn-reset-filters" class="reset-filter-btn hidden" type="button">重置</button>
+          </div>
+
+          <div class="filter-summary-right">
+            <span id="total-items-label" class="summary-count">加载中...</span>
+            <span id="storage-badge" class="storage-badge" title="正在统计目录占用空间...">--G</span>
           </div>
         </div>
       </section>
 
-      <!-- Moments Gallery Scroll Container + Right Date Quick-Jump Rail -->
+      <!-- Moments Chronological Timeline Stage: Left Fused Date Quick-Jump Rail + Timeline Content -->
       <div id="moments-stage" class="gallery-stage">
-        <section id="moments-content" class="gallery-scroll">
-          <div id="loading-state" class="empty-state">正在读取无畏时刻本地视频库...</div>
-        </section>
-        <aside id="date-rail" class="date-rail hidden" title="点击或拖动快速定位日期">
+        <aside id="date-rail" class="date-rail hidden" title="点击或上下拖动快速定位月份">
           <div id="date-rail-list" class="date-rail-list"></div>
           <div id="date-rail-bubble" class="date-rail-bubble hidden"></div>
         </aside>
+
+        <section id="moments-content" class="gallery-scroll">
+          <div id="loading-state" class="empty-state">正在读取无畏时刻本地视频库...</div>
+        </section>
       </div>
 
-      <!-- Snapshots Gallery Container (截图 Tab) -->
-      <section id="snapshots-content" class="gallery-scroll hidden"></section>
-    </main>
+      <!-- Snapshots Gallery Container -->
+      <section id="snapshots-content" class="gallery-scroll snapshots-scroll hidden"></section>
 
-    <!-- VIEW 2: 视频详情 (Player Detail View - 1:1 Screenshot 6) -->
-    <main id="view-detail" class="view-container detail-layout hidden">
-      <!-- Left Sidebar: 片段预览 -->
-      <aside class="detail-sidebar">
-        <div class="detail-section-title">片段预览</div>
-        <div id="detail-match-time" class="detail-match-time">--</div>
+      <!-- Floating Batch Selection Bar -->
+      <div id="batch-bar" class="batch-floating hidden">
+        <span id="batch-count" class="batch-count">已选 0 个视频</span>
+        <button id="btn-batch-delete" class="batch-btn danger" type="button">移入回收站</button>
+        <button id="btn-batch-clear" class="batch-btn" type="button">取消选择</button>
+      </div>
+    </div>
 
-        <!-- Match Summary Card -->
-        <div id="detail-match-card" class="detail-match-card">
-          <div id="detail-match-top" class="detail-match-top win">
-            <img id="detail-hero-img" class="detail-hero-img" src="" alt="" />
-            <span id="detail-result-char" class="detail-result-char win">胜</span>
-            <span id="detail-kda" class="detail-kda">KDA 0/0/0</span>
-          </div>
-          <div class="detail-stats-grid">
-            <div class="detail-stat-col">
-              <div class="detail-stat-label">模式</div>
-              <div id="detail-mode" class="detail-stat-val">--</div>
-            </div>
-            <div class="detail-stat-col">
-              <div class="detail-stat-label">比分</div>
-              <div id="detail-score" class="detail-stat-val">--</div>
-            </div>
-            <div class="detail-stat-col">
-              <div class="detail-stat-label">得分</div>
-              <div id="detail-combat-score" class="detail-stat-val">--</div>
-            </div>
+    <!-- ==================== VIEW 2: 超大画幅 · 整局影院与多段剪辑台 ==================== -->
+    <main id="view-detail" class="theater-shell hidden">
+      <!-- Slim Top Header: Back + Match Info (with Year & File Size) + Whole-Match Clip Switcher + Actions -->
+      <header class="theater-topbar">
+        <div class="theater-top-left">
+          <button id="btn-back-timeline" class="btn-back" type="button" title="返回时间轴 (Esc)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            <span>返回时间轴</span>
+          </button>
+
+          <div id="theater-match-pill" class="theater-match-pill">
+            <img id="detail-hero-img" class="theater-hero-avatar" src="" alt="" />
+            <span id="detail-map-name" class="theater-map-name">--</span>
+            <span id="detail-mode" class="theater-mode-tag"></span>
+            <span id="detail-result-pill" class="score-pill win"></span>
+            <span id="detail-kda" class="theater-kda"></span>
+            <span id="detail-match-time" class="theater-time">--</span>
+            <span class="theater-meta-dot">·</span>
+            <span id="player-file-size" class="theater-file-size">0 MB</span>
           </div>
         </div>
 
-        <!-- Clips List in This Match -->
-        <div id="detail-clip-list" class="detail-clip-list"></div>
-      </aside>
-
-      <!-- Right Main Video Player Column -->
-      <section class="detail-main">
-        <div class="detail-main-header">
-          <span class="detail-section-title">视频预览</span>
-          <span id="detail-slogan" class="detail-slogan"></span>
+        <!-- Center: Whole-Match All Clips Strip -->
+        <div class="theater-clips-center">
+          <button id="btn-prev-clip" class="clip-nav-arrow hidden" type="button" title="本局上一条视频 (PageUp / Alt+←)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+          </button>
+          <div id="detail-clip-strip" class="detail-clip-strip"></div>
+          <button id="btn-next-clip" class="clip-nav-arrow hidden" type="button" title="本局下一条视频 (PageDown / Alt+→)">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </button>
+          <label id="autoplay-match-wrap" class="autoplay-toggle hidden" title="播完当前片段后自动播放本局下一段">
+            <input id="chk-autoplay-match" type="checkbox" />
+            <span>连播</span>
+          </label>
         </div>
 
-        <!-- 16:9 Video Stage -->
+        <!-- Right: Quick Actions & Export CTA (No Delete-Whole-Match here!) -->
+        <div class="theater-top-right">
+          <button id="btn-detail-open-local" class="ghost-btn" type="button" title="在资源管理器中定位当前视频">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+            </svg>
+            <span>目录</span>
+          </button>
+          <button id="btn-detail-delete" class="ghost-btn danger" type="button" title="删除当前片段到回收站">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M19 6l-1 14H6L5 6"/>
+              <path d="M10 11v6M14 11v6"/>
+              <path d="M9 6V4h6v2"/>
+            </svg>
+            <span>删此段</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Maximized Full-Width Video Stage + Dock Tightly Stacked (ZERO Black Bars, ZERO Dead Gap!) -->
+      <section class="theater-body">
         <div id="video-stage" class="video-stage">
           <video id="video-player" preload="metadata" playsinline></video>
           <div id="video-hud" class="video-hud hidden"></div>
-          <!-- Kill List Popover (toggled by (!) button) -->
+          <div id="detail-slogan" class="stage-slogan hidden"></div>
+
+          <!-- Floating Kill Event List Popover -->
           <div id="kill-popover" class="kill-popover hidden">
             <div class="kill-popover-header">
               <span>本片段击杀时刻</span>
-              <span id="kill-popover-count" class="kill-popover-count">0 击杀</span>
+              <span id="kill-popover-count" class="kill-popover-count">0 次击杀</span>
             </div>
             <div id="kill-popover-list" class="kill-popover-list"></div>
           </div>
         </div>
 
-        <!-- Player Controls Strip -->
-        <div class="player-controls">
-          <div class="controls-left">
-            <button id="btn-play-pause" class="ctrl-btn" title="播放 / 暂停 (空格)">
-              <svg id="icon-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+        <!-- Bottom Floating White Control & Multi-Segment Editor Dock (Hugs Right Below Video!) -->
+        <section id="theater-dock" class="theater-dock">
+        <!-- Unified Control Bar (NOW ABOVE Timeline!) -->
+        <div class="dock-controls">
+          <div class="dock-left">
+            <button id="btn-play-pause" class="ctrl-btn primary-play" type="button" title="播放 / 暂停 (空格)">
+              <svg id="icon-play" viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
                 <polygon points="6,4 20,12 6,20"/>
               </svg>
-              <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="currentColor">
                 <rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/>
               </svg>
             </button>
-            <button id="btn-loop" class="ctrl-btn" title="循环播放 / 重播">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+
+            <button id="btn-loop" class="ctrl-btn" type="button" title="循环播放当前片段">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="23 4 23 10 17 10"/>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
               </svg>
             </button>
+
             <div class="time-display">
               <span id="time-current" class="time-current">00:00</span><span id="time-total" class="time-total">/00:00</span>
             </div>
+
+            <span id="player-clip-badge" class="clip-type-pill pill-normal">--</span>
+
+            <!-- Kill Jump Trigger -->
+            <button id="btn-kill-info" class="kill-chip-btn hidden" type="button" title="查看并点击跳转本片段击杀时刻 ([ / ])">
+              <span class="kill-chip-dot"></span>
+              <span id="btn-kill-info-text">0 击杀</span>
+            </button>
           </div>
 
-          <div class="controls-right">
-            <!-- Edit-only Split & Delete Segment buttons (1:1 with screenshot!) -->
-            <button id="btn-seg-split" class="ctrl-btn editor-only hidden" title="在当前播放位置分割片段 (S)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M7 5h3v14H7"/>
-                <path d="M17 5h-3v14h3"/>
-                <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"/>
-              </svg>
-            </button>
-            <button id="btn-seg-delete" class="ctrl-btn editor-only hidden" title="删除当前选中的片段 (Delete)">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6l-1 14H6L5 6"/>
-                <path d="M10 11v6M14 11v6"/>
-                <path d="M9 6V4h6v2"/>
+          <!-- Center: Editor Tools (visible in Edit Mode) or Shortcut Hint -->
+          <div class="dock-center">
+            <div class="editor-tools editor-only hidden">
+              <button id="btn-seg-split" class="tool-pill-btn" type="button" title="在当前光标位置分割片段 (S)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M7 5h3v14H7"/><path d="M17 5h-3v14h3"/>
+                  <line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"/>
+                </svg>
+                <span>拆分片段</span>
+              </button>
+              <button id="btn-seg-delete" class="tool-pill-btn" type="button" title="删除当前选中片段 (Delete)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6l-1 14H6L5 6"/>
+                </svg>
+                <span>删除选中段</span>
+              </button>
+              <button id="btn-seg-reset" class="tool-pill-btn" type="button" title="重置为完整单段">
+                <span>↺ 重置</span>
+              </button>
+              <span id="editor-summary-inline" class="editor-summary-inline">保留 1 段 · 存回源目录</span>
+            </div>
+
+            <span id="detail-footer-hint" class="dock-hint">空格播放 · ←/→ 5秒 · [ / ] 切击杀 · Alt+←/→ 切本局片段</span>
+          </div>
+
+          <!-- Right: Speed + Volume + Fullscreen + FAQ + Trim Toggle -->
+          <div class="dock-right">
+            <div class="speed-wrap">
+              <button id="btn-speed" class="tool-pill-btn speed-btn" type="button" title="播放倍速">1.0x</button>
+              <div id="speed-menu" class="speed-menu hidden">
+                <button data-rate="2" type="button">2.0x</button>
+                <button data-rate="1.5" type="button">1.5x</button>
+                <button data-rate="1.25" type="button">1.25x</button>
+                <button data-rate="1" class="active" type="button">1.0x</button>
+                <button data-rate="0.75" type="button">0.75x</button>
+                <button data-rate="0.5" type="button">0.5x</button>
+                <button data-rate="0.25" type="button">0.25x</button>
+              </div>
+            </div>
+
+            <div class="volume-inline">
+              <button id="btn-mute" class="ctrl-btn" type="button" title="静音 / 取消静音 (M)">
+                <svg id="icon-vol-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+                <svg id="icon-vol-off" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <line x1="23" y1="9" x2="17" y2="15"/>
+                  <line x1="17" y1="9" x2="23" y2="15"/>
+                </svg>
+              </button>
+              <input id="volume-slider" class="volume-slider" type="range" min="0" max="1" step="0.02" value="1" />
+            </div>
+
+            <button id="btn-fullscreen" class="ctrl-btn" type="button" title="全屏播放 (F)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+                <polyline points="21 15 21 21 15 21"/><polyline points="3 9 3 3 9 3"/>
               </svg>
             </button>
 
-            <button id="btn-trim" class="btn-clip-edit" title="进入/退出可视化剪辑模式">
+            <button id="btn-faq" class="ctrl-btn" type="button" title="快捷键与 FAQ">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                <circle cx="12" cy="17" r="0.6" fill="currentColor"/>
+              </svg>
+            </button>
+
+            <button id="btn-trim" class="btn-trim-toggle" type="button" title="进入 / 退出多段可视化剪辑">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
                 <line x1="20" y1="4" x2="8.12" y2="15.88"/>
@@ -254,62 +333,10 @@
               </svg>
               <span id="btn-trim-label">剪辑</span>
             </button>
-            <span id="player-file-size" class="player-file-size">0MB</span>
-            <span class="ctrl-divider"></span>
-
-            <!-- Playback Speed Dropdown -->
-            <div class="speed-wrap">
-              <button id="btn-speed" class="ctrl-text-btn" title="播放倍速">倍速</button>
-              <div id="speed-menu" class="speed-menu hidden">
-                <button data-rate="2">2.0x</button>
-                <button data-rate="1.5">1.5x</button>
-                <button data-rate="1.25">1.25x</button>
-                <button data-rate="1" class="active">1.0x</button>
-                <button data-rate="0.75">0.75x</button>
-                <button data-rate="0.5">0.5x</button>
-                <button data-rate="0.25">0.25x</button>
-              </div>
-            </div>
-
-            <!-- Kill Info Popover Trigger -->
-            <button id="btn-kill-info" class="ctrl-btn" title="查看本片段击杀明细与时间戳">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="9"/>
-                <line x1="12" y1="8" x2="12" y2="12"/>
-                <circle cx="12" cy="16" r="0.8" fill="currentColor"/>
-              </svg>
-            </button>
-
-            <!-- Volume Control -->
-            <div class="volume-wrap">
-              <button id="btn-mute" class="ctrl-btn" title="静音 / 取消静音 (M)">
-                <svg id="icon-vol-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-                </svg>
-                <svg id="icon-vol-off" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <line x1="23" y1="9" x2="17" y2="15"/>
-                  <line x1="17" y1="9" x2="23" y2="15"/>
-                </svg>
-              </button>
-              <div class="volume-popup">
-                <input id="volume-slider" type="range" min="0" max="1" step="0.02" value="1" />
-              </div>
-            </div>
-
-            <!-- Fullscreen -->
-            <button id="btn-fullscreen" class="ctrl-btn" title="全屏播放 (F)">
-              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
-                <polyline points="21 15 21 21 15 21"/><polyline points="3 9 3 3 9 3"/>
-              </svg>
-            </button>
           </div>
         </div>
 
-        <!-- Normal Timeline Progress Bar with Red Kill Dots -->
+        <!-- Normal Playback Timeline with Coral-Red Kill Markers (BELOW Controls!) -->
         <div id="timeline-wrap" class="timeline-wrap">
           <div id="timeline-bar" class="timeline-bar">
             <div id="timeline-buffered" class="timeline-buffered"></div>
@@ -320,91 +347,30 @@
           <div id="timeline-tooltip" class="timeline-tooltip hidden"></div>
         </div>
 
-        <!-- 1:1 Visual Multi-Segment Clip Editor Timeline (shown in Edit Mode) -->
+        <!-- Visual Multi-Segment Clip Editor Timeline (BELOW Controls, Shown ONLY in Edit Mode) -->
         <div id="editor-timeline-wrap" class="editor-timeline-wrap hidden">
-          <div id="editor-track" class="editor-track">
-            <div id="editor-segments" class="editor-segments"></div>
-            <div id="editor-playhead" class="editor-playhead">
-              <div id="editor-playhead-handle" class="editor-playhead-handle" title="按住此处左右拖动移动播放光标">
-                <span id="editor-playhead-tip" class="editor-playhead-tip hidden">00:00</span>
+          <div class="editor-track-shell">
+            <div id="editor-track" class="editor-track">
+              <div id="editor-segments" class="editor-segments"></div>
+              <!-- Playhead: vertical line is pointer-events:none; ONLY bottom pill handle drags playhead! -->
+              <div id="editor-playhead" class="editor-playhead">
+                <div id="editor-playhead-handle" class="editor-playhead-handle" title="按住此处左右拖动预览光标">
+                  <span id="editor-playhead-tip" class="editor-playhead-tip">00:00</span>
+                </div>
               </div>
             </div>
+            <div id="editor-kill-pins" class="editor-kill-pins"></div>
           </div>
-          <div id="editor-kill-pins" class="editor-kill-pins"></div>
+          <div class="editor-footer-bar">
+            <span class="editor-footer-note">拖动白色两端裁剪片段 · 拖动下方青色胶囊移动光标 · 导出自动保留原对局日期</span>
+            <button id="btn-save-clip-top" class="btn-export-primary" type="button">
+              保存剪辑视频 (<span id="editor-out-dur-top">00:00</span>)
+            </button>
+          </div>
         </div>
-
-        <!-- Bottom Footer Hint -->
-        <div class="detail-footer">
-          <span id="detail-footer-hint" class="footer-hint">空格可操控播放或暂停 · ←/→ 快退/快进5秒 · [ / ] 切换击杀红点</span>
-          <button id="btn-faq" class="footer-faq" type="button">遇到问题请点此查看FAQ →</button>
-        </div>
+        </section>
       </section>
-
-      <!-- Right Editor Sidebar (1:1 with uploaded screenshot when in Edit Mode!) -->
-      <aside id="editor-aside" class="editor-aside hidden">
-        <div class="editor-brand-card">
-          <div class="editor-brand-glow"></div>
-          <div class="editor-brand-content">
-            <div class="editor-brand-logo">
-              <svg viewBox="0 0 36 32" width="32" height="28" fill="none">
-                <rect x="2" y="6" width="32" height="24" rx="3" fill="#dce4ec"/>
-                <path d="M2 13h32" stroke="#182228" stroke-width="2.5"/>
-                <path d="M9 6l-3 7M17 6l-3 7M25 6l-3 7" stroke="#182228" stroke-width="2.5"/>
-                <polygon points="15,17 24,21.5 15,26" fill="#182228"/>
-              </svg>
-              <div>
-                <div class="editor-brand-title">ValoReel</div>
-                <div class="editor-brand-sub">无畏时刻剪辑工具</div>
-              </div>
-            </div>
-            <div id="editor-summary" class="editor-summary">
-              <div class="editor-sum-row"><span>保留片段</span><strong id="editor-seg-count">1 段</strong></div>
-              <div class="editor-sum-row"><span>输出时长</span><strong id="editor-out-dur">00:00</strong></div>
-              <div class="editor-sum-note">保存位置：当前对局源目录</div>
-            </div>
-          </div>
-        </div>
-        <button id="btn-save-clip" class="btn-save-video" type="button">保存视频</button>
-      </aside>
     </main>
-  </div>
-
-  <!-- Settings Modal (Preferences only — account/directory switching lives in Account Switcher) -->
-  <div id="modal-settings" class="modal-backdrop hidden">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <span>ValoReel 偏好设置</span>
-        <button class="modal-close" data-close="modal-settings">×</button>
-      </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label>当前视频目录</label>
-          <div class="account-item active" style="cursor:default;">
-            <div class="account-item-meta" style="min-width:0;">
-              <span id="settings-cur-nick">--</span>
-              <span id="settings-cur-dir" class="account-item-path" style="word-break:break-all;">--</span>
-            </div>
-            <button id="btn-settings-switch-acc" class="btn-secondary" type="button">切换账号 / 目录 →</button>
-          </div>
-        </div>
-
-        <div class="form-group checkbox-group">
-          <label class="toggle-row">
-            <input id="chk-include-historical" type="checkbox" />
-            <span>同时扫描目录中未在最新 100 局数据库里的历史视频（会显示所有旧版本录像）</span>
-          </label>
-        </div>
-
-        <div class="form-group">
-          <label>FFmpeg 路径（用于视频剪辑导出）</label>
-          <input id="input-ffmpeg-path" type="text" placeholder="自动检测无畏契约内置 ffmpeg.exe 或系统 PATH" />
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button class="btn-secondary" data-close="modal-settings" type="button">取消</button>
-        <button id="btn-save-settings" class="btn-primary" type="button">保存设置</button>
-      </div>
-    </div>
   </div>
 
   <!-- FAQ Modal -->
@@ -412,21 +378,22 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <span>快捷键与常见问题 (FAQ)</span>
-        <button class="modal-close" data-close="modal-faq">×</button>
+        <button class="modal-close" data-close="modal-faq" type="button">×</button>
       </div>
       <div class="modal-body faq-body">
         <h4>常用快捷键</h4>
         <ul>
           <li><code>Space</code>：播放 / 暂停</li>
           <li><code>←</code> / <code>→</code>：快退 / 快进 5 秒</li>
-          <li><code>[</code> / <code>]</code>：跳转到上一个 / 下一个击杀红点（自动提前 1.2 秒便于观战）</li>
-          <li><code>↑</code> / <code>↓</code>：调节音量</li>
-          <li><code>M</code>：静音切换，<code>F</code>：全屏切换，<code>Esc</code>：关闭弹窗</li>
+          <li><code>[</code> / <code>]</code>：跳转到上一个 / 下一个击杀红点（自动提前 1.2 秒）</li>
+          <li><code>PageUp</code> / <code>PageDown</code>（或 <code>Alt + ←/→</code>）：切换本局上一条 / 下一条视频</li>
+          <li><code>S</code>（剪辑模式）：在当前光标处拆分片段；<code>Delete</code>：删除选中段</li>
+          <li><code>↑</code> / <code>↓</code>：调节音量；<code>M</code>：静音；<code>F</code>：全屏；<code>Esc</code>：返回时间轴 / 关闭弹窗</li>
         </ul>
         <h4>数据如何识别五杀、四杀和击杀红点？</h4>
-        <p>软件以只读方式解析 <code>%APPDATA%\ACLOS\WonderfulDb</code> 中与您视频目录对应的本地对局数据库，精确还原英雄、地图、模式、比分、KDA、得分、精彩操作类型（五杀/四杀/三杀/六杀/精准预判）以及每一次击杀的毫秒级时间点，绝不修改官方原数据库。</p>
-        <h4>删除视频安全吗？</h4>
-        <p>点击“删除该视频”会将文件移入 Windows 回收站，误删时可直接从回收站恢复。</p>
+        <p>软件以只读方式解析 <code>%APPDATA%\ACLOS\WonderfulDb</code> 中与您视频目录对应的本地对局数据库，精确还原特工、地图、模式、比分、KDA、精彩操作分类以及每一次击杀的毫秒级时间点，绝不修改官方原数据库。</p>
+        <h4>删除视频与剪辑保存位置</h4>
+        <p>删除操作会将文件移入 Windows 回收站（删光某局所有视频时会自动把该空对局文件夹一并移入回收站）；剪辑导出的视频会直接保存在当前对局源目录，并完整保留原对局日期。</p>
       </div>
       <div class="modal-footer">
         <button class="btn-primary" data-close="modal-faq" type="button">知道了</button>
@@ -441,7 +408,7 @@
         <div id="lightbox-meta" class="lightbox-meta"></div>
         <div class="lightbox-actions">
           <button id="btn-lightbox-open" class="btn-secondary" type="button">定位本地文件</button>
-          <button class="modal-close" data-close="modal-lightbox">×</button>
+          <button class="modal-close" data-close="modal-lightbox" type="button">×</button>
         </div>
       </div>
       <div class="lightbox-body">
@@ -450,7 +417,7 @@
     </div>
   </div>
 
-  <!-- First-Run Onboarding & Quick Account Switcher Overlay -->
+  <!-- Unified Settings, Account/Directory Switcher & Onboarding Overlay -->
   <div id="onboarding-overlay" class="onboarding-overlay hidden">
     <div class="onboarding-card">
       <div class="onboarding-header">
@@ -461,36 +428,55 @@
             </svg>
           </span>
           <div>
-            <h1 id="onboarding-title" class="onboarding-title">欢迎使用 ValoReel</h1>
-            <p class="onboarding-sub">自动读取本机《无畏契约》高光录像、战绩与击杀红点，全程只读不修改官方数据</p>
+            <h1 id="onboarding-title" class="onboarding-title">设置与目录管理</h1>
+            <p class="onboarding-sub">自动读取本机《无畏契约》无畏时刻（ACLOS）高光录像、战绩与击杀红点，全程只读不修改官方数据</p>
           </div>
         </div>
-        <button id="btn-onboarding-close" class="modal-close hidden" type="button" title="返回">×</button>
+        <button id="btn-onboarding-close" class="modal-close hidden" type="button" title="关闭">×</button>
       </div>
 
-      <div id="onboarding-body" class="onboarding-body">
-        <!-- Populated dynamically: either detected account cards or manual directory picker -->
-      </div>
+      <div class="onboarding-scroll-body">
+        <!-- Section 1: Auto-Detected Accounts / Directories -->
+        <div id="onboarding-body" class="onboarding-body"></div>
 
-      <div class="onboarding-manual-box">
-        <div class="onboarding-manual-label">或手动指定本地 / SMB 网络目录（支持选上级目录如 <code>D:\Videos\Valorant</code> 或 <code>\\NAS\Valorant</code>，也支持直接选 <code>wonderfulVideos...</code>）</div>
-        <div class="input-row">
-          <input id="onboarding-dir-input" type="text" placeholder="例如 D:\Videos\Valorant 或 \\192.168.1.10\Videos\Valorant" />
-          <button id="btn-onboarding-pick" class="btn-secondary" type="button">浏览文件夹</button>
-          <button id="btn-onboarding-enter" class="btn-primary" type="button">进入</button>
-        </div>
-        <!-- Inline SMB Login Box (auto-shown when SMB share requires credentials) -->
-        <div id="smb-auth-box" class="smb-auth-box hidden">
-          <div class="smb-auth-title">该 SMB 网络共享需要身份验证（密码交由 Windows 系统凭据管理，不写入软件配置）</div>
-          <div class="smb-auth-row">
-            <input id="smb-user-input" type="text" placeholder="SMB 用户名" autocomplete="username" />
-            <input id="smb-pass-input" type="password" placeholder="SMB 密码" autocomplete="current-password" />
-            <button id="btn-smb-connect" class="btn-primary" type="button">连接并进入</button>
+        <!-- Section 2: Manual Local / SMB Directory Picker -->
+        <div class="onboarding-manual-box">
+          <div class="onboarding-manual-label">手动指定本地 / SMB 网络目录（支持选上级目录如 <code>D:\Videos\Valorant</code> 或 <code>\\NAS\Valorant</code>，也支持直接选 <code>wonderfulVideos...</code>）</div>
+          <div class="input-row">
+            <input id="onboarding-dir-input" type="text" placeholder="例如 D:\Videos\Valorant 或 \\192.168.1.10\Videos\Valorant" />
+            <button id="btn-onboarding-pick" class="btn-secondary" type="button">浏览文件夹</button>
+            <button id="btn-onboarding-enter" class="btn-primary" type="button">进入</button>
           </div>
-          <label class="toggle-row" style="margin-top:6px;font-size:12px;">
-            <input id="smb-persist-chk" type="checkbox" checked />
-            <span>通过 Windows 凭据管理器记住登录状态（下次自动连通）</span>
-          </label>
+          <div id="smb-auth-box" class="smb-auth-box hidden">
+            <div class="smb-auth-title">该 SMB 网络共享需要身份验证（密码交由 Windows 系统凭据管理，不写入软件配置）</div>
+            <div class="smb-auth-row">
+              <input id="smb-user-input" type="text" placeholder="SMB 用户名" autocomplete="username" />
+              <input id="smb-pass-input" type="password" placeholder="SMB 密码" autocomplete="current-password" />
+              <button id="btn-smb-connect" class="btn-primary" type="button">连接并进入</button>
+            </div>
+            <label class="toggle-row" style="margin-top:8px;font-size:12px;">
+              <input id="smb-persist-chk" type="checkbox" checked />
+              <span>通过 Windows 凭据管理器记住登录状态（下次自动连通）</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section 3: Merged Scan & FFmpeg Preferences (hidden only during first-run onboarding) -->
+        <div id="settings-prefs-section" class="settings-prefs-section">
+          <div class="prefs-section-title">扫描与剪辑设置</div>
+          <div class="form-group">
+            <label class="toggle-row">
+              <input id="chk-include-historical" type="checkbox" />
+              <span>同时扫描目录中未在最新 100 局数据库里的历史视频（会显示所有旧版本录像）</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label>FFmpeg 路径（用于多段剪辑导出）</label>
+            <div class="input-row">
+              <input id="input-ffmpeg-path" type="text" placeholder="自动检测无畏契约内置 ffmpeg.exe 或系统 PATH" />
+              <button id="btn-save-settings" class="btn-primary" type="button">保存设置</button>
+            </div>
+          </div>
         </div>
       </div>
 
