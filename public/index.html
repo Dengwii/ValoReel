@@ -66,7 +66,7 @@
         <div class="m3-filter-inner">
           <div class="type-pill-group" id="type-pill-group">
             <button class="type-pill pill-all active" data-type="" type="button">全部</button>
-            <button class="type-pill pill-ace" data-type="六杀时刻" type="button">六杀</button>
+            <button class="type-pill pill-6k" data-type="六杀时刻" type="button">六杀</button>
             <button class="type-pill pill-ace" data-type="五杀时刻" type="button">五杀</button>
             <button class="type-pill pill-4k" data-type="四杀时刻" type="button">四杀</button>
             <button class="type-pill pill-3k" data-type="三杀时刻" type="button">三杀</button>
@@ -91,6 +91,15 @@
           <span class="filter-divider"></span>
 
           <div class="filter-dropdowns">
+            <!-- Account Dropdown (auto-shown when 2+ accounts are enabled) -->
+            <div class="dropdown hidden" id="dd-account">
+              <button class="dropdown-trigger" type="button">
+                <span class="dropdown-label">全部账号</span>
+                <span class="dropdown-arrow"></span>
+              </button>
+              <div class="dropdown-menu" id="dd-account-menu"></div>
+            </div>
+
             <!-- Hero Dropdown with Agent Avatars -->
             <div class="dropdown" id="dd-hero">
               <button class="dropdown-trigger" type="button">
@@ -138,7 +147,7 @@
           <div class="fav-toolbar-row">
             <div class="type-pill-group" id="fav-type-pill-group">
               <button class="type-pill pill-all active" data-fav-type="" type="button">全部</button>
-              <button class="type-pill pill-ace" data-fav-type="六杀时刻" type="button">六杀</button>
+              <button class="type-pill pill-6k" data-fav-type="六杀时刻" type="button">六杀</button>
               <button class="type-pill pill-ace" data-fav-type="五杀时刻" type="button">五杀</button>
               <button class="type-pill pill-4k" data-fav-type="四杀时刻" type="button">四杀</button>
               <button class="type-pill pill-3k" data-fav-type="三杀时刻" type="button">三杀</button>
@@ -150,6 +159,14 @@
             <span class="filter-divider"></span>
 
             <div class="fav-controls-group">
+              <div class="dropdown hidden" id="dd-fav-account">
+                <button class="dropdown-trigger" type="button">
+                  <span class="dropdown-label">全部账号</span>
+                  <span class="dropdown-arrow"></span>
+                </button>
+                <div class="dropdown-menu" id="dd-fav-account-menu"></div>
+              </div>
+
               <div class="fav-search-wrap">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -214,6 +231,7 @@
           </button>
 
           <div id="theater-match-pill" class="theater-match-pill">
+            <span id="detail-account-tag" class="account-chip hidden"></span>
             <img id="detail-hero-img" class="theater-hero-avatar" src="" alt="" />
             <span id="detail-map-name" class="theater-map-name">--</span>
             <span id="detail-mode" class="theater-mode-tag"></span>

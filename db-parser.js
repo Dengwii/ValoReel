@@ -940,10 +940,13 @@ function loadLibrary(config) {
             });
           }
 
-          // Append user-created custom trimmed clips for this match
+          // Append user-created custom trimmed clips belonging to this match & account root
+          const normRoot = videoDir ? path.resolve(videoDir).toLowerCase() : '';
           for (const cc of customClips) {
             if (cc.matchId === m.matches_id && cc.src && fs.existsSync(cc.src) && !deletedIds.has(cc.videoId)) {
-              indexedSrcSet.add(cc.src.toLowerCase());
+              const ccSrcNorm = path.resolve(cc.src).toLowerCase();
+              if (normRoot && !ccSrcNorm.startsWith(normRoot + path.sep) && ccSrcNorm !== normRoot) continue;
+              indexedSrcSet.add(ccSrcNorm);
               let size = cc.size || 0;
               try { size = fs.statSync(cc.src).size; } catch (_) {}
               const clipAnchorMs = cc.matchTimeMs || matchTimeMs || cc.timeMs;
@@ -1025,10 +1028,141 @@ function loadLibrary(config) {
   };
 }
 
+/**
+ * Load & aggregate multiple account directories simultaneously into one unified library.
+ */
+function loadMultiAccountLibrary(config) {
+  const rawDirs = Array.isArray(config.activeDirs) && config.activeDirs.length > 0
+    ? config.activeDirs
+    : (config.videoDir ? [config.videoDir] : []);
+
+  const validDirs = [];
+  const seenDirKeys = new Set();
+  for (const d of rawDirs) {
+    if (!d) continue;
+    const resolved = path.resolve(d);
+    const key = resolved.toLowerCase();
+    if (seenDirKeys.has(key)) continue;
+    if (!fs.existsSync(resolved)) continue;
+    seenDirKeys.add(key);
+    validDirs.push(resolved);
+  }
+
+  if (validDirs.length === 0) {
+    return {
+      multiAccount: false,
+      activeDirs: [],
+      activeAccounts: [],
+      openid: '',
+      nick: '',
+      videoDir: '',
+      dbFound: false,
+      includeHistorical: Boolean(config.includeHistorical),
+      totalMatches: 0,
+      totalVideos: 0,
+      matches: [],
+      snapshots: [],
+      accounts: discoverAccounts('', config.extraSearchRoots),
+    };
+  }
+
+  const allMatches = [];
+  const allSnapshots = [];
+  const activeAccounts = [];
+  const seenMatchIds = new Set();
+  const seenSnapIds = new Set();
+  let anyDbFound = false;
+
+  validDirs.forEach((dir, accIdx) => {
+    const sub = loadLibrary({ ...config, videoDir: dir, openid: '' });
+    if (sub.dbFound) anyDbFound = true;
+
+    const fullNick = sub.nick || (sub.openid ? `账号 ${sub.openid.slice(0, 8)}` : path.basename(dir));
+    const shortNick = fullNick.includes('#') ? fullNick.split('#')[0] : fullNick;
+    const accountKey = sub.openid || dir.toLowerCase();
+    const accountMeta = {
+      key: accountKey,
+      colorIdx: accIdx % 4,
+      openid: sub.openid || '',
+      nick: fullNick,
+      shortNick,
+      videoDir: dir,
+      matchCount: sub.totalMatches,
+      videoCount: sub.totalVideos,
+    };
+    activeAccounts.push(accountMeta);
+
+    for (const m of sub.matches) {
+      let uid = m.matchId;
+      if (seenMatchIds.has(uid)) {
+        uid = `${m.matchId}_${accountKey}`;
+      }
+      seenMatchIds.add(uid);
+
+      const taggedVideos = m.videos.map((v) => ({
+        ...v,
+        matchId: uid,
+        account: accountMeta,
+      }));
+
+      allMatches.push({
+        ...m,
+        matchId: uid,
+        rawMatchId: m.matchId,
+        account: accountMeta,
+        videos: taggedVideos,
+      });
+    }
+
+    for (const s of sub.snapshots) {
+      let sid = s.id;
+      if (seenSnapIds.has(sid)) {
+        sid = `${s.id}_${accountKey}`;
+      }
+      seenSnapIds.add(sid);
+      allSnapshots.push({
+        ...s,
+        id: sid,
+        account: accountMeta,
+      });
+    }
+  });
+
+  allMatches.sort((a, b) => b.timeMs - a.timeMs);
+  allSnapshots.sort((a, b) => b.timeMs - a.timeMs);
+
+  let totalVideos = 0;
+  for (const m of allMatches) totalVideos += m.videos.length;
+
+  // Merge discovered accounts across all active dirs + extra roots
+  const discoveredMap = new Map();
+  const extraRoots = [...(config.extraSearchRoots || []), ...validDirs];
+  for (const acc of discoverAccounts(validDirs[0], extraRoots)) {
+    discoveredMap.set(path.resolve(acc.videoDir).toLowerCase(), acc);
+  }
+
+  return {
+    multiAccount: activeAccounts.length > 1,
+    activeDirs: validDirs,
+    activeAccounts,
+    openid: activeAccounts.length === 1 ? activeAccounts[0].openid : '',
+    nick: activeAccounts.length === 1 ? activeAccounts[0].nick : `全部 ${activeAccounts.length} 个账号`,
+    videoDir: validDirs[0],
+    dbFound: anyDbFound,
+    includeHistorical: Boolean(config.includeHistorical),
+    totalMatches: allMatches.length,
+    totalVideos,
+    matches: allMatches,
+    snapshots: allSnapshots,
+    accounts: [...discoveredMap.values()],
+  };
+}
+
 module.exports = {
   ACLOS_DB_DIR,
   extractOpenIdFromDir,
   loadLibrary,
+  loadMultiAccountLibrary,
   calcDirSizeBytes,
   readMp4DurationMs,
   discoverAccounts,

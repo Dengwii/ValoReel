@@ -7,15 +7,17 @@
     view: 'manager',       // 'manager' | 'detail'
     section: 'moments',    // 'moments' | 'snapshots'
     filters: {
+      account: '',         // '' = 全部账号; else account.key
       hero: '',            // '' = 全部
       mode: '',            // '' = 全部模式
-      types: new Set(),    // empty Set = 全部; else contains e.g. '五杀时刻', '四杀时刻', '三杀时刻', '六杀时刻', '精准预判', '击杀集锦', '进阶剪辑'
+      types: new Set(),    // empty Set = 全部
       multiType: false,    // multi-select mode for video types
       showWholeMatch: false, // when type filter active, show ALL clips of matched matches
     },
     heroAvatarMap: new Map(), // heroCn -> remoteImgUrl
     selectedVideoIds: new Set(),
     favFilters: {
+      account: '',         // '' = 全部账号
       type: '',            // '' | '六杀时刻' | '五杀时刻' | ...
       sort: 'favoritedAt', // 'favoritedAt' | 'matchTime' | 'size'
       query: '',
@@ -127,7 +129,7 @@
 
     const t = video.type || '';
     if (t === '六杀时刻' || video.killCount >= 6) {
-      return { label: '六杀', shortLabel: video.name || '六杀时刻', cls: 'pill-ace' };
+      return { label: '六杀', shortLabel: video.name || '六杀时刻', cls: 'pill-6k' };
     }
     if (t === '五杀时刻' || video.killCount === 5) {
       return { label: '五杀', shortLabel: video.name || '五杀时刻', cls: 'pill-ace' };
@@ -232,7 +234,7 @@
     }
   }
 
-  function showUnifiedSettings(accounts, allowClose = true, ffmpegPath = '') {
+  function showUnifiedSettings(accounts, allowClose = true, ffmpegPath = '', activeDirsOverride = null) {
     const overlay = $('#onboarding-overlay');
     const titleEl = $('#onboarding-title');
     const closeBtn = $('#btn-onboarding-close');
@@ -240,42 +242,62 @@
     const prefsEl = $('#settings-prefs-section');
     const statusEl = $('#onboarding-env-status');
 
-    titleEl.textContent = allowClose ? '设置与目录管理' : '欢迎使用 ValoReel';
+    titleEl.textContent = allowClose ? '设置与多账号目录管理' : '欢迎使用 ValoReel';
     closeBtn.classList.toggle('hidden', !allowClose);
     prefsEl.classList.toggle('hidden', !allowClose);
+    $('#btn-onboarding-enter').textContent = allowClose ? '添加并启用' : '进入';
 
-    const curDir = (state.library && state.library.videoDir) || '';
+    const activeDirs = Array.isArray(activeDirsOverride)
+      ? activeDirsOverride
+      : ((state.library && Array.isArray(state.library.activeDirs) && state.library.activeDirs.length > 0)
+        ? state.library.activeDirs
+        : (state.library && state.library.videoDir ? [state.library.videoDir] : []));
+    const activeSet = new Set(activeDirs.map((d) => d.toLowerCase()));
+
     $('#onboarding-dir-input').value = '';
     $('#smb-auth-box').classList.add('hidden');
     $('#smb-pass-input').value = '';
 
-    // Populate merged scan & FFmpeg preferences
     if (state.library) {
       $('#chk-include-historical').checked = Boolean(state.library.includeHistorical);
       $('#input-ffmpeg-path').value = state.library.ffmpegPath || ffmpegPath || '';
     }
 
     if (accounts && accounts.length > 0) {
+      const allSelected = accounts.every((a) => activeSet.has(a.videoDir.toLowerCase()));
+      const headerHint = allowClose
+        ? `已检测到 ${accounts.length} 个账号目录（可同时勾选多个账号聚合展示）`
+        : `已检测到 ${accounts.length} 个账号目录（点击进入，或一键聚合全部账号）`;
+      const allBtnLabel = allowClose
+        ? (allSelected ? '✓ 已全部聚合' : '★ 全部聚合显示')
+        : '★ 全部账号聚合进入';
+
       bodyEl.innerHTML = `
-        <div class="onboarding-section-label">账号与无畏时刻目录（共检测到 ${accounts.length} 个，点击即可切换）</div>
+        <div class="ob-section-header">
+          <div class="onboarding-section-label">${escHtml(headerHint)}</div>
+          ${accounts.length > 1 ? `<button id="btn-ob-select-all" class="ob-select-all-btn" type="button" ${allowClose && allSelected ? 'disabled' : ''}>${allBtnLabel}</button>` : ''}
+        </div>
         ${accounts
           .map((a) => {
-            const isCur = curDir && a.videoDir.toLowerCase() === curDir.toLowerCase();
+            const isCur = activeSet.has(a.videoDir.toLowerCase());
             const displayNick = a.nick || (a.openid ? `账号 ${a.openid}` : '本地视频目录');
             const matchText = a.matchCount ? `约 ${a.matchCount} 场对局` : '点击扫描';
             return `
               <button class="ob-account-card ${isCur ? 'current' : ''}" type="button" data-ob-dir="${escHtml(a.videoDir)}">
-                <div class="ob-acc-left">
-                  <div class="ob-acc-top">
-                    <span class="ob-acc-nick">${escHtml(displayNick)}</span>
-                    ${a.hasDb ? '<span class="ob-tag">已关联官方战绩库</span>' : '<span class="ob-tag muted">纯视频目录</span>'}
-                    ${a.source ? `<span class="ob-tag muted">${escHtml(a.source)}</span>` : ''}
+                <div class="ob-acc-left-row">
+                  ${allowClose ? `<input type="checkbox" class="ob-acc-check" tabindex="-1" ${isCur ? 'checked' : ''} />` : ''}
+                  <div class="ob-acc-left" style="min-width:0;">
+                    <div class="ob-acc-top">
+                      <span class="ob-acc-nick">${escHtml(displayNick)}</span>
+                      ${a.hasDb ? '<span class="ob-tag">已关联官方战绩库</span>' : '<span class="ob-tag muted">纯视频目录</span>'}
+                      ${a.source ? `<span class="ob-tag muted">${escHtml(a.source)}</span>` : ''}
+                    </div>
+                    <div class="ob-acc-path">${escHtml(a.videoDir)}</div>
                   </div>
-                  <div class="ob-acc-path">${escHtml(a.videoDir)}</div>
                 </div>
                 <div class="ob-acc-right">
                   <span class="ob-acc-count">${escHtml(matchText)}</span>
-                  <span class="ob-acc-enter">${isCur ? '当前使用 ✓' : '切换 →'}</span>
+                  <span class="ob-acc-enter">${allowClose ? (isCur ? '已启用 ✓' : '点击启用') : '进入 →'}</span>
                 </div>
               </button>
             `;
@@ -307,13 +329,60 @@
   async function openUnifiedSettingsModal() {
     try {
       const res = await api('/api/discover');
-      showUnifiedSettings(res.accounts || [], true, res.ffmpegPath || '');
+      showUnifiedSettings(res.accounts || [], true, res.ffmpegPath || '', res.activeDirs || null);
     } catch (err) {
       showUnifiedSettings((state.library && state.library.accounts) || [], true, (state.library && state.library.ffmpegPath) || '');
     }
   }
 
-  async function selectOnboardingDir(videoDir) {
+  function applyLoadedLibraryState(data, keepModalOpen = false) {
+    state.library = data;
+    state.galleryDirty = true;
+    state.savedScrollTop = 0;
+    state.activeMatchId = null;
+    state.activeVideoId = null;
+    state.view = 'manager';
+    state.filters.account = '';
+    state.filters.hero = '';
+    state.filters.mode = '';
+    state.filters.types.clear();
+    state.favFilters.account = '';
+    state.selectedVideoIds.clear();
+    state.selectedFavIds.clear();
+    exitEditorMode();
+    $('#video-player').pause();
+    if (!keepModalOpen) hideUnifiedSettings();
+    updateTopAccountPill();
+    updateFavTabBadge();
+    updateStorageUI(data.storageBytes, data.storageInfo);
+    buildDropdownMenus();
+    renderCurrentView();
+  }
+
+  async function updateActiveDirs(nextDirs, closeAfter = false) {
+    if (!nextDirs || nextDirs.length === 0) {
+      showToast('请至少保留 1 个账号视频目录');
+      return;
+    }
+    try {
+      const data = await api('/api/settings', {
+        method: 'POST',
+        body: JSON.stringify({ activeDirs: nextDirs }),
+      });
+      applyLoadedLibraryState(data, !closeAfter);
+      if (!closeAfter) {
+        showUnifiedSettings(data.accounts || [], true, data.ffmpegPath || '', data.activeDirs || nextDirs);
+      }
+      const label = data.multiAccount
+        ? `已聚合显示 ${data.activeAccounts.length} 个账号（共 ${data.totalMatches} 局 · ${data.totalVideos} 个视频）`
+        : `已加载 ${data.nick || '指定目录'}（共 ${data.totalMatches} 局 · ${data.totalVideos} 个视频）`;
+      showToast(label, 3400);
+    } catch (err) {
+      showToast(`切换失败: ${err.message}`);
+    }
+  }
+
+  async function selectOnboardingDir(videoDir, append = false) {
     if (!videoDir || !videoDir.trim()) {
       showToast('请先选择或输入有效的视频目录');
       return;
@@ -321,7 +390,7 @@
     try {
       const data = await api('/api/settings', {
         method: 'POST',
-        body: JSON.stringify({ videoDir: videoDir.trim() }),
+        body: JSON.stringify({ videoDir: videoDir.trim(), append }),
       });
 
       if (data.needSmbAuth) {
@@ -337,29 +406,12 @@
 
       if (data.pickAccount) {
         const allowClose = !$('#btn-onboarding-close').classList.contains('hidden');
-        showUnifiedSettings(data.accounts || [], allowClose, data.ffmpegPath || '');
-        showToast('已在所选上级目录中发现多个账号，请点击选择要进入的账号', 3500);
+        showUnifiedSettings(data.accounts || [], allowClose, data.ffmpegPath || '', data.activeDirs || null);
+        showToast('已在所选上级目录中发现多个账号，请勾选或点击「全部聚合显示」', 3500);
         return;
       }
 
-      state.library = data;
-      state.galleryDirty = true;
-      state.savedScrollTop = 0;
-      state.activeMatchId = null;
-      state.activeVideoId = null;
-      state.view = 'manager';
-      state.filters.hero = '';
-      state.filters.mode = '';
-      state.filters.types.clear();
-      state.selectedVideoIds.clear();
-      exitEditorMode();
-      $('#video-player').pause();
-      hideUnifiedSettings();
-      updateTopAccountPill();
-      updateFavTabBadge();
-      updateStorageUI(data.storageBytes, data.storageInfo);
-      buildDropdownMenus();
-      renderCurrentView();
+      applyLoadedLibraryState(data, false);
       showToast(`已加载 ${data.nick || data.openid || '指定目录'}（共 ${data.totalVideos} 个视频）`);
     } catch (err) {
       showToast(`切换失败: ${err.message}`);
@@ -556,6 +608,27 @@
     const lib = state.library;
     if (!lib) return;
 
+    // Build Account Filter Dropdowns (visible when 2+ accounts are aggregated!)
+    const activeAccs = Array.isArray(lib.activeAccounts) ? lib.activeAccounts : [];
+    const showAccFilter = activeAccs.length > 1;
+    $('#dd-account').classList.toggle('hidden', !showAccFilter);
+    $('#dd-fav-account').classList.toggle('hidden', !showAccFilter);
+
+    if (showAccFilter) {
+      const renderAccItems = (selectedKey) => [
+        `<button class="dd-item ${selectedKey === '' ? 'selected' : ''}" data-val="" type="button"><span>全部账号</span><span class="dd-item-count">${lib.totalMatches}局</span></button>`,
+        ...activeAccs.map((a) => `
+          <button class="dd-item ${selectedKey === a.key ? 'selected' : ''}" data-val="${escHtml(a.key)}" type="button">
+            <span class="acc-color-dot acc-c${a.colorIdx}"></span>
+            <span>${escHtml(a.shortNick)}</span>
+            <span class="dd-item-count">${a.matchCount}局</span>
+          </button>
+        `),
+      ].join('');
+      $('#dd-account-menu').innerHTML = renderAccItems(state.filters.account);
+      $('#dd-fav-account-menu').innerHTML = renderAccItems(state.favFilters.account);
+    }
+
     const heroSet = new Set();
     const modeSet = new Set();
     state.heroAvatarMap.clear();
@@ -629,6 +702,12 @@
     $('#chk-whole-match').checked = state.filters.showWholeMatch;
     $('#wrap-whole-match').classList.toggle('active', state.filters.showWholeMatch);
 
+    const ddAcc = $('#dd-account');
+    const activeAccs = (state.library && state.library.activeAccounts) || [];
+    const selAcc = activeAccs.find((a) => a.key === state.filters.account);
+    ddAcc.querySelector('.dropdown-label').textContent = selAcc ? selAcc.shortNick : '全部账号';
+    ddAcc.classList.toggle('has-value', Boolean(state.filters.account));
+
     const ddHero = $('#dd-hero');
     ddHero.querySelector('.dropdown-label').textContent = state.filters.hero || '全部英雄';
     ddHero.classList.toggle('has-value', Boolean(state.filters.hero));
@@ -645,7 +724,7 @@
     ddMode.querySelector('.dropdown-label').textContent = state.filters.mode || '全部模式';
     ddMode.classList.toggle('has-value', Boolean(state.filters.mode));
 
-    const hasActiveFilter = Boolean(state.filters.hero || state.filters.mode || types.size > 0);
+    const hasActiveFilter = Boolean(state.filters.account || state.filters.hero || state.filters.mode || types.size > 0);
     $('#btn-reset-filters').classList.toggle('hidden', !hasActiveFilter);
   }
 
@@ -677,9 +756,9 @@
     const lib = state.library;
     if (!lib) return { matches: [], totalCount: 0, filteredCount: 0, filteredBytes: 0, isFiltered: false };
 
-    const { hero, mode, types, showWholeMatch } = state.filters;
+    const { account, hero, mode, types, showWholeMatch } = state.filters;
     const hasTypeFilter = types.size > 0;
-    const isFiltered = Boolean(hero || mode || hasTypeFilter);
+    const isFiltered = Boolean(account || hero || mode || hasTypeFilter);
 
     let totalCount = 0;
     let filteredCount = 0;
@@ -688,6 +767,7 @@
 
     for (const m of lib.matches) {
       totalCount += m.videos.length;
+      if (account && (!m.account || m.account.key !== account)) continue;
       if (hero && (!m.agent || m.agent.cn !== hero)) continue;
       if (mode && (!m.mode || m.mode.cn !== mode)) continue;
 
@@ -889,7 +969,10 @@
       : '';
 
     const kdaHtml = hasStats
-      ? `<div class="tl-kda">KDA <strong>${m.stats.kills}/${m.stats.deaths}/${m.stats.assists}</strong></div>`
+      ? (() => {
+          const kdCls = m.stats.kills > m.stats.deaths ? 'pos' : (m.stats.kills < m.stats.deaths ? 'neg' : 'even');
+          return `<div class="tl-kda"><span class="kda-pill ${kdCls}">KDA ${m.stats.kills}/${m.stats.deaths}/${m.stats.assists}</span></div>`;
+        })()
       : '';
 
     const yearBanner = showYearDivider && yearStr
@@ -899,6 +982,10 @@
           <span class="year-divider-line"></span>
         </div>
       `
+      : '';
+
+    const accBadgeHtml = (state.library && state.library.multiAccount && m.account)
+      ? `<span class="account-chip acc-c${m.account.colorIdx}" title="${escHtml(m.account.nick)}">${escHtml(m.account.shortNick)}</span>`
       : '';
 
     return `
@@ -912,6 +999,7 @@
           <div class="tl-inline-date">
             <span class="tl-inline-day">${escHtml(dateDayStr)}</span>
             <span class="tl-inline-hm">${escHtml(hmStr)}</span>
+            ${accBadgeHtml}
           </div>
 
           <div class="tl-agent-row">
@@ -1170,7 +1258,7 @@
     const lib = state.library;
     if (!lib) return { items: [], totalFavCount: 0, filteredBytes: 0 };
 
-    const { type, sort, query } = state.favFilters;
+    const { account, type, sort, query } = state.favFilters;
     const q = (query || '').trim().toLowerCase();
     const all = [];
 
@@ -1181,9 +1269,12 @@
     }
 
     const filtered = all.filter(({ match: m, video: v }) => {
+      if (account && (!m.account || m.account.key !== account)) return false;
       if (type && !videoMatchesSingleType(v, type)) return false;
       if (q) {
         const hay = [
+          m.account && m.account.nick,
+          m.account && m.account.shortNick,
           m.map && m.map.cn,
           m.agent && m.agent.cn,
           m.mode && m.mode.cn,
@@ -1233,9 +1324,16 @@
     const container = $('#favorites-content');
     const { items, totalFavCount, filteredBytes } = getFilteredFavorites();
 
-    // Sync filter pills & sort dropdown label
+    // Sync filter pills, account & sort dropdown labels
     $$('#fav-type-pill-group .type-pill').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.favType === state.favFilters.type);
+    });
+    const activeAccs = (state.library && state.library.activeAccounts) || [];
+    const selFavAcc = activeAccs.find((a) => a.key === state.favFilters.account);
+    $('#dd-fav-account .dropdown-label').textContent = selFavAcc ? selFavAcc.shortNick : '全部账号';
+    $('#dd-fav-account').classList.toggle('has-value', Boolean(state.favFilters.account));
+    $$('#dd-fav-account-menu .dd-item').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.val === state.favFilters.account);
     });
     const sortLabels = { favoritedAt: '按收藏时间', matchTime: '按对局时间', size: '按文件大小' };
     $('#dd-fav-sort .dropdown-label').textContent = sortLabels[state.favFilters.sort] || '按收藏时间';
@@ -1291,8 +1389,16 @@
             const scoreBadge = hasStats
               ? `<span class="score-pill ${isWin ? 'win' : 'loss'}" style="height:19px;font-size:11px;padding:0 6px;">${isWin ? '胜' : '败'} ${m.stats.roundsWon}:${m.stats.roundsLost}</span>`
               : '';
-            const kdaStr = hasStats ? `${m.stats.kills}/${m.stats.deaths}/${m.stats.assists}` : (hasHero ? m.agent.cn : '');
+            const kdaBadge = hasStats
+              ? (() => {
+                  const kdCls = m.stats.kills > m.stats.deaths ? 'pos' : (m.stats.kills < m.stats.deaths ? 'neg' : 'even');
+                  return `<span class="fav-kda-pill ${kdCls}">KDA ${m.stats.kills}/${m.stats.deaths}/${m.stats.assists}</span>`;
+                })()
+              : (hasHero ? `<span class="fav-card-sub">${escHtml(m.agent.cn)}</span>` : '');
             const favTimeStr = v.favoritedAt ? `收藏于 ${formatFavDateShort(v.favoritedAt)}` : (m.timeShort || '');
+            const favAccBadge = (state.library && state.library.multiAccount && m.account)
+              ? `<span class="account-chip acc-c${m.account.colorIdx}" title="${escHtml(m.account.nick)}">${escHtml(m.account.shortNick)}</span>`
+              : '';
 
             return `
               <article class="fav-card ${isChecked ? 'selected' : ''}" data-match-id="${escHtml(m.matchId)}" data-video-id="${escHtml(v.videoId)}">
@@ -1300,9 +1406,10 @@
                   <div class="fav-card-match" data-open-fav-match="${escHtml(m.matchId)}" data-open-fav-video="${escHtml(v.videoId)}" title="点击播放该视频">
                     ${heroImg ? `<img class="fav-card-avatar" loading="lazy" src="${heroImg}" alt="" />` : ''}
                     <div class="fav-card-match-meta">
+                      ${favAccBadge}
                       <span class="fav-card-map">${escHtml(mapName)}</span>
+                      ${kdaBadge}
                       ${scoreBadge}
-                      ${kdaStr ? `<span class="fav-card-sub">${escHtml(kdaStr)}</span>` : ''}
                       <span class="fav-card-sub">${escHtml(m.dateDay || '')}</span>
                     </div>
                   </div>
@@ -1386,7 +1493,16 @@
     state.activeVideoId = video.videoId;
     state.view = 'detail';
 
-    // Top Match Identity Pill (WITH YEAR & FILE SIZE, NO filler text for unindexed matches!)
+    // Top Match Identity Pill (WITH YEAR & FILE SIZE & MULTI-ACCOUNT TAG)
+    const accTagEl = $('#detail-account-tag');
+    if (state.library && state.library.multiAccount && match.account) {
+      accTagEl.textContent = match.account.shortNick;
+      accTagEl.title = match.account.nick;
+      accTagEl.className = `account-chip acc-c${match.account.colorIdx}`;
+    } else {
+      accTagEl.className = 'account-chip hidden';
+    }
+
     const hasStats = Boolean(match.stats);
     const isWin = hasStats ? match.stats.hasWon : true;
     const hasHero = match.agent && match.agent.cn !== '未知英雄' && match.agent.img;
@@ -1932,9 +2048,46 @@
       }
     });
     $('#onboarding-body').addEventListener('click', (e) => {
+      const allowClose = !$('#btn-onboarding-close').classList.contains('hidden');
+
+      // One-click "Select All Accounts" aggregation button
+      if (e.target.closest('#btn-ob-select-all')) {
+        const allDirs = $$('#onboarding-body .ob-account-card')
+          .map((el) => el.dataset.obDir)
+          .filter(Boolean);
+        if (allDirs.length > 0) {
+          updateActiveDirs(allDirs, !allowClose);
+        }
+        return;
+      }
+
       const card = e.target.closest('.ob-account-card');
       if (!card) return;
-      selectOnboardingDir(card.dataset.obDir);
+      const targetDir = card.dataset.obDir;
+      if (!targetDir) return;
+
+      // On first-run onboarding: clicking a card enters it directly
+      if (!allowClose) {
+        selectOnboardingDir(targetDir, false);
+        return;
+      }
+
+      // In Settings mode: toggle this account in/out of activeDirs for multi-account aggregation!
+      const curDirs = (state.library && Array.isArray(state.library.activeDirs) && state.library.activeDirs.length > 0)
+        ? [...state.library.activeDirs]
+        : (state.library && state.library.videoDir ? [state.library.videoDir] : []);
+      const targetLower = targetDir.toLowerCase();
+      const idx = curDirs.findIndex((d) => d.toLowerCase() === targetLower);
+      if (idx >= 0) {
+        if (curDirs.length <= 1) {
+          showToast('请至少保留 1 个已启用的账号目录');
+          return;
+        }
+        curDirs.splice(idx, 1);
+      } else {
+        curDirs.push(targetDir);
+      }
+      updateActiveDirs(curDirs, false);
     });
     $('#btn-onboarding-pick').addEventListener('click', async () => {
       try {
@@ -1945,7 +2098,8 @@
       }
     });
     $('#btn-onboarding-enter').addEventListener('click', () => {
-      selectOnboardingDir($('#onboarding-dir-input').value);
+      const allowClose = !$('#btn-onboarding-close').classList.contains('hidden');
+      selectOnboardingDir($('#onboarding-dir-input').value, allowClose);
     });
     $('#btn-smb-connect').addEventListener('click', async () => {
       const btn = $('#btn-smb-connect');
@@ -1965,7 +2119,8 @@
           body: JSON.stringify({ path: smbPath, username, password, persist }),
         });
         showToast('SMB 共享连接成功，正在加载视频...');
-        await selectOnboardingDir(smbPath);
+        const allowClose = !$('#btn-onboarding-close').classList.contains('hidden');
+        await selectOnboardingDir(smbPath, allowClose);
       } catch (err) {
         showToast(`SMB 连接失败: ${err.message}`, 4500);
       } finally {
@@ -1977,7 +2132,7 @@
       try {
         const res = await api('/api/discover');
         const allowClose = !$('#btn-onboarding-close').classList.contains('hidden');
-        showUnifiedSettings(res.accounts || [], allowClose, res.ffmpegPath || '');
+        showUnifiedSettings(res.accounts || [], allowClose, res.ffmpegPath || '', res.activeDirs || null);
         showToast(`重新检测完成，共发现 ${(res.accounts || []).length} 个目录`);
       } catch (err) {
         showToast(err.message);
@@ -2100,6 +2255,15 @@
       $('#speed-menu').classList.add('hidden');
     });
 
+    $('#dd-account-menu').addEventListener('click', (e) => {
+      const item = e.target.closest('.dd-item');
+      if (!item) return;
+      state.filters.account = item.dataset.val;
+      closeAllDropdowns();
+      buildDropdownMenus();
+      renderMoments(false);
+    });
+
     $('#dd-hero-menu').addEventListener('click', (e) => {
       const item = e.target.closest('.dd-item');
       if (!item) return;
@@ -2119,6 +2283,7 @@
     });
 
     $('#btn-reset-filters').addEventListener('click', () => {
+      state.filters.account = '';
       state.filters.hero = '';
       state.filters.mode = '';
       state.filters.types.clear();
@@ -2295,6 +2460,14 @@
 
     $('#fav-search-input').addEventListener('input', (e) => {
       state.favFilters.query = e.target.value;
+      renderFavorites();
+    });
+
+    $('#dd-fav-account-menu').addEventListener('click', (e) => {
+      const item = e.target.closest('.dd-item');
+      if (!item) return;
+      state.favFilters.account = item.dataset.val;
+      closeAllDropdowns();
       renderFavorites();
     });
 

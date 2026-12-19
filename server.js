@@ -7,6 +7,7 @@ const { URL } = require('url');
 const { spawn, execFile } = require('child_process');
 const {
   loadLibrary,
+  loadMultiAccountLibrary,
   calcDirSizeBytes,
   readMp4DurationMs,
   discoverAccounts,
@@ -98,6 +99,7 @@ let autoSelectedAccount = null;
 function loadConfig() {
   const defaults = {
     videoDir: '',
+    activeDirs: [],
     includeHistorical: true,
     ffmpegPath: '',
     onboardingCompleted: false,
@@ -110,8 +112,15 @@ function loadConfig() {
     if (fs.existsSync(CONFIG_PATH)) {
       const saved = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
       const merged = { ...defaults, ...saved };
-      // Migrate existing users who already have a valid videoDir saved
-      if (merged.videoDir && fs.existsSync(merged.videoDir)) {
+      const savedActive = Array.isArray(merged.activeDirs)
+        ? merged.activeDirs.filter((d) => typeof d === 'string' && d.trim() && fs.existsSync(d.trim()))
+        : [];
+      if (savedActive.length > 0) {
+        merged.activeDirs = savedActive;
+        merged.videoDir = savedActive[0];
+        merged.onboardingCompleted = true;
+      } else if (merged.videoDir && fs.existsSync(merged.videoDir)) {
+        merged.activeDirs = [merged.videoDir];
         merged.onboardingCompleted = true;
       }
       return merged;
@@ -124,6 +133,7 @@ function loadConfig() {
   const detected = discoverAccounts('');
   if (detected.length === 1) {
     defaults.videoDir = detected[0].videoDir;
+    defaults.activeDirs = [detected[0].videoDir];
     defaults.onboardingCompleted = true;
     autoSelectedAccount = detected[0];
     saveConfig(defaults);
@@ -131,8 +141,26 @@ function loadConfig() {
   return defaults;
 }
 
+function getActiveDirs() {
+  const list = Array.isArray(config.activeDirs) && config.activeDirs.length > 0
+    ? config.activeDirs
+    : (config.videoDir ? [config.videoDir] : []);
+  const out = [];
+  const seen = new Set();
+  for (const d of list) {
+    if (!d) continue;
+    const resolved = path.resolve(d);
+    const key = resolved.toLowerCase();
+    if (!seen.has(key) && fs.existsSync(resolved)) {
+      seen.add(key);
+      out.push(resolved);
+    }
+  }
+  return out;
+}
+
 function needsOnboarding() {
-  return !config.onboardingCompleted || !config.videoDir || !fs.existsSync(config.videoDir);
+  return !config.onboardingCompleted || getActiveDirs().length === 0;
 }
 
 function saveConfig(cfg) {
@@ -167,8 +195,8 @@ function rebuildKnownPaths(lib) {
 
 function getExtraAccountRoots(lib) {
   const roots = new Set();
-  if (config.videoDir && fs.existsSync(config.videoDir)) {
-    roots.add(path.resolve(config.videoDir).toLowerCase());
+  for (const d of getActiveDirs()) {
+    roots.add(path.resolve(d).toLowerCase());
   }
   if (!lib) return [...roots];
   for (const m of (lib.matches || [])) {
@@ -249,7 +277,7 @@ function applyFavoritesToLibrary(lib) {
 
 function getLibrary(forceReload = false) {
   if (!cachedLibrary || forceReload) {
-    cachedLibrary = loadLibrary(config);
+    cachedLibrary = loadMultiAccountLibrary({ ...config, activeDirs: getActiveDirs() });
     applyFavoritesToLibrary(cachedLibrary);
     knownLibraryPaths = rebuildKnownPaths(cachedLibrary);
     if (forceReload) {
@@ -289,11 +317,10 @@ function isAllowedLocalFile(targetPath) {
   const resolvedLower = resolved.toLowerCase();
   if (knownLibraryPaths.has(resolvedLower)) return true;
 
-  const videoRoot = config.videoDir ? path.resolve(config.videoDir) : '';
-  if (videoRoot) {
+  for (const d of getActiveDirs()) {
+    const videoRoot = path.resolve(d);
     const parentRoot = path.dirname(videoRoot);
     if (resolvedLower.startsWith(videoRoot.toLowerCase())) return true;
-    // Also allow sibling wonderfulVideos* directories under same Valorant folder
     if (
       path.basename(parentRoot).toLowerCase() === 'valorant' &&
       resolvedLower.startsWith(parentRoot.toLowerCase())
@@ -668,11 +695,13 @@ const server = http.createServer(async (req, res) => {
 
     // API routes
     if (pathname === '/api/discover' && req.method === 'GET') {
-      const accounts = discoverAccounts(config.videoDir, config.extraSearchRoots);
+      const activeDirs = getActiveDirs();
+      const accounts = discoverAccounts(activeDirs[0] || '', [...(config.extraSearchRoots || []), ...activeDirs]);
       return sendJson(res, 200, {
         needsOnboarding: needsOnboarding(),
         accounts,
-        currentVideoDir: config.videoDir || '',
+        currentVideoDir: activeDirs[0] || '',
+        activeDirs,
         ffmpegPath: detectFfmpeg(config.ffmpegPath),
       });
     }
@@ -761,6 +790,28 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/settings' && req.method === 'POST') {
       const body = await readJsonBody(req);
+
+      // Multi-account activeDirs update
+      if (Array.isArray(body.activeDirs)) {
+        const cleaned = [];
+        const seen = new Set();
+        for (const raw of body.activeDirs) {
+          if (typeof raw !== 'string' || !raw.trim()) continue;
+          const norm = path.resolve(raw.trim().replace(/[\\/]+$/, ''));
+          const key = norm.toLowerCase();
+          if (seen.has(key)) continue;
+          if (!fs.existsSync(norm)) continue;
+          seen.add(key);
+          cleaned.push(norm);
+        }
+        if (cleaned.length === 0) {
+          return sendJson(res, 400, { error: '请至少保留 1 个有效的视频目录' });
+        }
+        config.activeDirs = cleaned;
+        config.videoDir = cleaned[0];
+        config.onboardingCompleted = true;
+      }
+
       if (typeof body.videoDir === 'string' && body.videoDir.trim()) {
         let nextDir = body.videoDir.trim().replace(/[\\/]+$/, '');
         if (!fs.existsSync(nextDir)) {
@@ -774,8 +825,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: `目录不存在或无法访问: ${nextDir}` });
         }
 
-        // Smart parent-directory support: if user picked a parent folder (e.g. D:\Videos\Valorant or \\NAS\Valorant)
-        // containing wonderfulVideos* subfolders, auto-resolve or let them pick!
+        // Smart parent-directory support: if user picked a parent folder containing wonderfulVideos* subfolders
         if (!/^wonderfulvideos\d+$/i.test(path.basename(nextDir))) {
           const nested = inspectDirectoryForAccounts(nextDir);
           if (nested.length === 1) {
@@ -789,13 +839,13 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, {
               pickAccount: true,
               parentDir: nextDir,
-              accounts: discoverAccounts(config.videoDir, config.extraSearchRoots),
+              activeDirs: getActiveDirs(),
+              accounts: discoverAccounts(config.videoDir, [...config.extraSearchRoots, ...getActiveDirs()]),
               ffmpegPath: detectFfmpeg(config.ffmpegPath),
             });
           }
         }
 
-        // Remember SMB or custom parent roots so they remain in quick account switcher
         const parentOfNext = path.dirname(nextDir);
         if (nextDir.startsWith('\\\\') || !config.extraSearchRoots?.some((r) => r.toLowerCase() === parentOfNext.toLowerCase())) {
           config.extraSearchRoots = Array.isArray(config.extraSearchRoots) ? config.extraSearchRoots : [];
@@ -805,7 +855,18 @@ const server = http.createServer(async (req, res) => {
           }
         }
 
-        config.videoDir = nextDir;
+        const resolvedNext = path.resolve(nextDir);
+        if (body.append) {
+          const cur = getActiveDirs();
+          if (!cur.some((d) => d.toLowerCase() === resolvedNext.toLowerCase())) {
+            cur.push(resolvedNext);
+          }
+          config.activeDirs = cur;
+          config.videoDir = cur[0];
+        } else {
+          config.activeDirs = [resolvedNext];
+          config.videoDir = resolvedNext;
+        }
         config.onboardingCompleted = true;
       }
       if (typeof body.includeHistorical === 'boolean') {
@@ -842,7 +903,13 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/open-folder' && req.method === 'POST') {
-      await openFolderInExplorer(config.videoDir);
+      const dirs = getActiveDirs();
+      let folderToOpen = dirs[0] || config.videoDir;
+      if (dirs.length > 1) {
+        const parents = new Set(dirs.map((d) => path.dirname(d).toLowerCase()));
+        if (parents.size === 1) folderToOpen = path.dirname(dirs[0]);
+      }
+      await openFolderInExplorer(folderToOpen);
       return sendJson(res, 200, { ok: true });
     }
 
@@ -970,7 +1037,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       // If a match UUID folder has 0 .mp4 files left, move the entire folder (including leftover cover/jpeg) to Recycle Bin
-      const videoRootNorm = config.videoDir ? path.resolve(config.videoDir).toLowerCase() : '';
+      const activeRootNorms = new Set(getActiveDirs().map((d) => path.resolve(d).toLowerCase()));
       for (const dirPath of touchedMatchDirs) {
         if (!fs.existsSync(dirPath)) continue;
         const resolved = path.resolve(dirPath);
@@ -978,7 +1045,7 @@ const server = http.createServer(async (req, res) => {
         const parentNorm = parentDir.toLowerCase();
         const parentBase = path.basename(parentDir);
         const baseName = path.basename(resolved);
-        if ((parentNorm === videoRootNorm || /^wonderfulvideos\d+$/i.test(parentBase)) && UUID_RE.test(baseName)) {
+        if ((activeRootNorms.has(parentNorm) || /^wonderfulvideos\d+$/i.test(parentBase)) && UUID_RE.test(baseName)) {
           try {
             const remaining = fs.readdirSync(resolved);
             const hasRemainingMp4 = remaining.some((f) => f.toLowerCase().endsWith('.mp4'));
@@ -1070,7 +1137,7 @@ const server = http.createServer(async (req, res) => {
         : '';
       const newClip = {
         videoId: `cut_${Date.now()}_${suffix}`,
-        matchId: found.match.matchId,
+        matchId: found.match.rawMatchId || found.match.matchId,
         name: `进阶剪辑${existingCutCount + 1}`,
         src: outMp4,
         poster: fs.existsSync(outPoster) ? outPoster : found.video.poster,
