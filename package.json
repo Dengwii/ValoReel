@@ -1,0 +1,9 @@
+{
+  "name": "valoreel",
+  "version": "1.0.0",
+  "description": "ValoReel（无畏影集）— 《无畏契约》无畏时刻本地高光资料库与可视化剪辑工具",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

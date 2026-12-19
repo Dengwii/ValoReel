@@ -1,0 +1,7 @@
+# Personal runtime configuration & local caches (do not share/commit)
+app-config.json
+duration-cache.json
+server.log
+asset-cache/
+app-profile/
+node_modules/
